@@ -3,7 +3,7 @@
 **Biblia Interlineal de Estudio** — BHS Hebreo · Tischendorf Griego · Reina-Valera 1960  
 Con diccionarios Strong griego y hebreo, análisis morfológico, concordancia cruzada y herramientas de estudio personal.
 
-> 📦 Repositorio oficial: [NetOpsSolutions/Berea_Interlineal](https://github.com/NetOpsSolutions/Berea_Interlineal) · **Última versión oficial:** [v1.3.1 (Descargar APK)](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/1.3.1) · **Distribución directa vía GitHub Releases (OTA)**
+> 📦 Repositorio oficial: [NetOpsSolutions/Berea_Interlineal](https://github.com/NetOpsSolutions/Berea_Interlineal) · **Última versión oficial:** [v1.4.0 (Descargar APK)](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.4.0) · **Distribución directa vía GitHub Releases (OTA)**
 
 ---
 
@@ -26,7 +26,20 @@ Con diccionarios Strong griego y hebreo, análisis morfológico, concordancia cr
 
 ## 🚀 Historial de Versiones
 
-### Versión 1.3.1 (Actual / Producción) — Edición Manuscrito Alejandrino, Persistencia SQLite y OTA Híbrido
+### Versión 1.4.0 (Actual / Producción) — Enciclopedia Bíblica Enriquecida, Persiana de Estudio y Módulo Exegético Desplegable
+- **📜 Resumen Canónico Enriquecido de los 66 Libros**:
+  - Fichas ampliadas con autoría verificada, número de capítulos, destinatarios, fecha de redacción, contexto histórico con estructura panorámica, ejes doctrinales, sección destacada **«✝ Cristo en el libro»** y aplicación práctica diaria.
+- **👤 Biografías Enriquecidas de los 35 Escritores Sagrados**:
+  - Cuatro bloques estructurados (etimología y trasfondo, llamamiento y ministerio, hitos literarios y legado mesiánico), grafía original hebrea/griega, códigos Strong enlazados y vista rápida de versículos (`QuickVerseModalSheet`).
+- **⚖️ Módulo Exegético Desplegable (`Novedad v1.4.0`)**:
+  - **Similitudes y Comparaciones Teológicas** y **Familia de Palabras Derivadas (Árbol Léxico)** en tarjetas desplegables plegadas por defecto, con buscador interno instantáneo y carga progresiva para familias extensas.
+  - Tarjeta `Módulo Exegético • Novedad v1.4.0` plegable en el Diccionario Strong dejando visible el listado desde el primer segundo.
+- **🚪 Navegación Híbrida y Menú Persiana Lateral (`BereaDrawer` ☰)**:
+  - Barra inferior de 3 accesos rápidos (Biblia, Diccionario, Mi Estudio) y persiana lateral con acceso directo a Resúmenes, Biografías, Búsqueda Global, Filtros Teológicos, Ajustes y Guía de Uso de 9 pasos.
+- **☀️/🌙 Alternador Rápido Sol / Luna y Despliegue Ultra-Fluido**:
+  - Cambio instantáneo de tema en la barra superior y expansión interlineal fluida con cápsulas de alta legibilidad.
+
+### Versión 1.3.1 — Edición Manuscrito Alejandrino, Persistencia SQLite y OTA Híbrido
 - **📜 Entorno Visual Pergamino Alejandrino**:
   - Reemplazo del blanco digital plano por un tono cálido de papiro y arena marfil (`#F5EEDB`) en Modo Claro, y códice en penumbra (`#181412`) en Modo Oscuro.
   - Cero líneas de libreta y cero tramas artificiales; lectura limpia que reduce drásticamente la fatiga visual.

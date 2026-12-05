@@ -160,7 +160,13 @@ class BookSummarySheet extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  summary.testament == 'OT' ? 'Antiguo Testamento' : 'Nuevo Testamento',
+                                  () {
+                                    final testLabel = summary.testament == 'OT'
+                                        ? 'Antiguo Testamento'
+                                        : 'Nuevo Testamento';
+                                    final chCount = BookCatalog.findByNameOrId(summary.bookCode)?.chapters;
+                                    return chCount != null ? '$testLabel • $chCount cap.' : testLabel;
+                                  }(),
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
@@ -438,6 +444,18 @@ class BookSummarySheet extends StatelessWidget {
     required Color bodyColor,
     required Color accentColor,
   }) {
+    final lines = content.split('\n');
+    String? christLine;
+    final regularLines = <String>[];
+    for (final line in lines) {
+      if (line.trim().startsWith('✝ ')) {
+        christLine = line.trim();
+      } else {
+        regularLines.add(line);
+      }
+    }
+    final mainText = regularLines.join('\n').trim();
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -465,16 +483,81 @@ class BookSummarySheet extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            content,
-            style: TextStyle(
-              fontSize: 13.5,
-              height: 1.45,
-              color: bodyColor,
+          _buildRichSectionText(mainText, bodyColor, accentColor),
+          if (christLine != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: accentColor.withValues(alpha: 0.4), width: 0.9),
+              ),
+              child: Text(
+                christLine,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.48,
+                  fontWeight: FontWeight.w600,
+                  color: bodyColor,
+                ),
+              ),
             ),
-          ),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildRichSectionText(String text, Color bodyColor, Color accentColor) {
+    final paragraphs = text.split('\n');
+    final widgets = <Widget>[];
+    for (int i = 0; i < paragraphs.length; i++) {
+      final p = paragraphs[i].trim();
+      if (p.isEmpty) continue;
+      final isOutline = p.startsWith('Estructura panorámica:');
+      final colonIdx = p.indexOf(':');
+      final isKeyedPoint =
+          (RegExp(r'^\d+\.\s').hasMatch(p) || isOutline) && colonIdx > 0 && colonIdx < 58;
+
+      widgets.add(
+        Padding(
+          padding: EdgeInsets.only(bottom: i == paragraphs.length - 1 ? 0 : 7),
+          child: isKeyedPoint
+              ? Text.rich(
+                  TextSpan(
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.5,
+                      color: bodyColor,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: p.substring(0, colonIdx + 1),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: isOutline ? accentColor : bodyColor,
+                        ),
+                      ),
+                      TextSpan(text: p.substring(colonIdx + 1)),
+                    ],
+                  ),
+                )
+              : Text(
+                  p,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.5,
+                    color: bodyColor,
+                  ),
+                ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: widgets,
     );
   }
 }

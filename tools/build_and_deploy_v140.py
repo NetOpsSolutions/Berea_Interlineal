@@ -28,13 +28,12 @@ from deploy_draft_release import upload_draft_release
 ROOT = Path(__file__).resolve().parent.parent
 DEST = ROOT / "release_builds" / "v1.4.0"
 TAG_NAME = "v1.4.0"
-RELEASE_TITLE = "🏛️ Berea Interlineal v1.4.0 [BORRADOR] - Edición Enciclopedia y Persiana"
+RELEASE_TITLE = "🏛️ Berea Interlineal v1.4.0 - Edición Enciclopedia Bíblica, Persiana y Módulo Exegético"
 
-RELEASE_NOTES = """# 📜 Berea Interlineal v1.4.0 — Edición Enciclopedia Histórica y Persiana de Estudio
+RELEASE_NOTES = """# 📜 Berea Interlineal v1.4.0 — Edición Enciclopedia Bíblica, Persiana y Módulo Exegético
 
-> **ESTADO DE PUBLICACIÓN**: **BORRADOR PRIVADO (DRAFT: TRUE)**.  
-> Esta versión se encuentra en fase de validación técnica y consolidación integral.  
-> Gracias al atributo `draft: true`, no dispara notificaciones OTA automáticas en clientes v1.3.1 en producción.
+> **VERSIÓN PÚBLICA OFICIAL (PRODUCCIÓN — ÚLTIMA VERSIÓN)**  
+> Publicación oficial disponible para actualización automática (OTA) y descarga directa multi-arquitectura.
 
 ---
 
@@ -46,16 +45,17 @@ RELEASE_NOTES = """# 📜 Berea Interlineal v1.4.0 — Edición Enciclopedia His
 * **Supresión total de guiones vacíos «—»** y distintivo solemne para *«Raíz primaria (no proviene de otra palabra bíblica)»*.
 * **Hipervínculos táctiles activos** en todas las menciones a códigos Strong dentro de las derivaciones.
 
-### 2. De la Versión 1.3.7 (Edición Exegética)
-* **Similitudes, Sinónimos y Comparaciones Teológicas**: Fichas exegéticas con pastillas táctiles doradas y análisis doctrinal de términos afines en Hebreo (*érets* vs *adamáh* vs *tebél*; *bará* vs *asáh* vs *yatsár*) y Griego (*agápē* vs *philía* vs *storgē*; *lógos* vs *rhēma*; *zōē* vs *bíos* vs *psychē*).
-* **Familia de Palabras Derivadas (Árbol Léxico)**: Muestra visual interactiva de todas las palabras bíblicas nacidas de la misma raíz.
+### 2. De la Versión 1.3.7 (Edición Exegética — Ahora Desplegable en v1.4.0)
+* **Similitudes, Sinónimos y Comparaciones Teológicas (Desplegable)**: Fichas exegéticas en tarjetas desplegables con pastillas táctiles doradas y análisis doctrinal de términos afines en Hebreo (*érets* vs *adamáh* vs *tebél*; *bará* vs *asáh* vs *yatsár*) y Griego (*agápē* vs *philía* vs *storgē*; *lógos* vs *rhēma*; *zōē* vs *bíos* vs *psychē*).
+* **Familia de Palabras Derivadas (Árbol Léxico Desplegable)**: Panel plegable con contador, buscador interno y carga progresiva para familias extensas (como `#G1` con 176 derivados), manteniendo la ficha limpia y rápida.
+* **Tarjeta `Módulo Exegético • Novedad v1.4.0` en el Diccionario**: Encabezado desplegable que deja visible el listado del diccionario Strong desde el primer segundo.
 * **Tabla Relacional SQLite `strong_relations`** con índices optimizados.
 
-### 3. Exclusivo de la Versión 1.4.0 (Enciclopedia Bíblica y Persiana)
+### 3. Exclusivo de la Versión 1.4.0 (Enciclopedia Bíblica Enriquecida y Persiana)
 * 🚪 **Menú Lateral Persiana (`BereaDrawer` ☰)**: Acceso ágil a los 66 libros, 35 biografías, búsqueda global, filtros teológicos y guía.
 * ⚡ **Barra Inferior Rápida de 3 Botones (Enfoque B)**: Simplificada para lectura diaria (Biblia, Diccionario, Mi Estudio).
-* 📜 **Resumen Canónico de los 66 Libros**: Fichas analíticas completas con autor, destinatarios, fecha, contexto histórico, temas centrales y aplicación práctica.
-* 👤 **Biografías de los 35 Escritores Sagrados**: Grafía original hebrea/griega, Strong interactivo y ventana modal de lectura rápida (`QuickVerseModalSheet`).
+* 📜 **Resumen Canónico Enriquecido de los 66 Libros**: Fichas ampliadas con autoría verificada, número de capítulos, destinatarios, fecha, contexto histórico con estructura panorámica, ejes doctrinales, sección destacada «✝ Cristo en el libro» y aplicación práctica detallada.
+* 👤 **Biografías Enriquecidas de los 35 Escritores Sagrados**: Cuatro bloques estructurados (etimología y trasfondo, llamamiento y ministerio, hitos literarios y legado mesiánico), grafía original hebrea/griega, Strong interactivo y ventana modal de lectura rápida (`QuickVerseModalSheet`).
 * ⚡ **Despliegue de Versículos Ultra-Fluido**: Apertura y cierre de análisis interlineal sin destellos oscuros ni saltos de texto (*rewrap* continuo, supresión de `AnimatedContainer` y `AnimatedSize`).
 * ☀️/🌙 **Sincronización Instantánea Sol/Luna**: Alternancia a 0 ms en AppBar con `themeModeNotifier` sin congelamientos de interfaz.
 * 🧭 **Guía de Uso Interactiva Integral de 9 Pasos**: Didáctica, 100% calibrada a los componentes de la interfaz y repetible en cualquier momento.

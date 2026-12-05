@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:berea_interlineal/core/theme.dart';
 import 'package:berea_interlineal/core/tour/interactive_tour_overlay.dart';
 import 'package:berea_interlineal/core/tour/tour_steps_factory.dart';
 import 'package:berea_interlineal/data/book_catalog.dart';
+import 'package:berea_interlineal/data/database_service.dart';
 import 'package:berea_interlineal/data/models.dart';
+import 'package:berea_interlineal/data/study_service.dart';
+import 'package:berea_interlineal/features/authors/author_detail_screen.dart';
+import 'package:berea_interlineal/features/dictionary/dictionary_screen.dart';
+import 'package:berea_interlineal/features/summaries/book_summary_sheet.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -160,6 +167,100 @@ void main() {
       expect(multiInherit[1].bookId, equals('Dn'));
       expect(multiInherit[1].chapter, equals(2));
       expect(multiInherit[1].verse, equals(19));
+
+      // Three-part calling verse (Marcos)
+      final triple = BookCatalog.parseMultiReferences('Hechos 12:12; 2 Timoteo 4:11; 1 Pedro 5:13');
+      expect(triple.length, equals(3));
+      expect(triple[0].bookId, equals('Hch'));
+      expect(triple[1].bookId, equals('2Ti'));
+      expect(triple[2].bookId, equals('1P'));
+    });
+
+    testWidgets('DictionaryScreen shows collapsible Novedad v1.4.0 exegesis card collapsed by default', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await DatabaseService.instance.initialize();
+      await StudyService.instance.initialize();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: const DictionaryScreen(initialLanguage: 'greek'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Must show Novedad v1.4.0 (NOT v1.3.7) and start collapsed
+      expect(find.text('Módulo Exegético • Novedad v1.4.0'), findsOneWidget);
+      expect(find.textContaining('v1.3.7'), findsNothing);
+      expect(find.text('Explorar'), findsOneWidget);
+      expect(find.text('100% Derivaciones y Léxico STEPBible'), findsNothing);
+
+      // Expand on tap
+      await tester.tap(find.text('Módulo Exegético • Novedad v1.4.0'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ocultar'), findsOneWidget);
+      expect(find.text('100% Derivaciones y Léxico STEPBible'), findsOneWidget);
+      expect(find.text('Similitudes y Comparaciones Teológicas'), findsOneWidget);
+      expect(find.text('Árbol Léxico y Familias Derivadas'), findsOneWidget);
+    });
+
+    testWidgets('AuthorDetailScreen renders structured ◆ biography sections cleanly', (tester) async {
+      const author = BiblicalAuthor(
+        authorId: 1,
+        nameEs: 'Moisés',
+        nameOriginal: 'מֹשֶׁה',
+        strongCode: 'H4872',
+        era: 'c. 1526–1406 a.C.',
+        occupation: 'Libertador y profeta',
+        callingVerse: 'Éxodo 3:4-10',
+        biography: '◆ Significado del nombre y trasfondo\nSacado de las aguas.\n\n◆ Legado teológico y proyección mesiánica\nPrefigura a Cristo.',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: const AuthorDetailScreen(author: author),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Significado del nombre y trasfondo'), findsOneWidget);
+      expect(find.text('Sacado de las aguas.'), findsOneWidget);
+      expect(find.text('Legado teológico y proyección mesiánica'), findsOneWidget);
+      expect(find.text('Prefigura a Cristo.'), findsOneWidget);
+    });
+
+    testWidgets('BookSummarySheet renders chapter badge and Christocentric highlight', (tester) async {
+      const summary = BookSummary(
+        bookId: 1,
+        bookCode: 'Gn',
+        bookName: 'Génesis',
+        testament: 'OT',
+        category: 'Pentateuco',
+        authorId: 1,
+        authorName: 'Moisés',
+        authorStrongCode: 'H4872',
+        recipients: 'Israel en Moab',
+        dateWritten: 'c. 1446–1406 a.C.',
+        historicalContext: 'Contexto en Egipto.\n\nEstructura panorámica: Historia Primigenia y Patriarcal.',
+        keyThemes: '1. Creación: Dios crea todo.\n✝ Cristo en el libro: La Simiente prometida (3:15).',
+        keyVerseRef: 'Génesis 1:1',
+        practicalApplication: '• Confiar en Dios.',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: const Scaffold(
+            body: BookSummarySheet(summary: summary),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Antiguo Testamento • 50 cap.'), findsOneWidget);
+      expect(find.text('✝ Cristo en el libro: La Simiente prometida (3:15).'), findsOneWidget);
     });
   });
 }

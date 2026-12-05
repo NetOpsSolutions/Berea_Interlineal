@@ -55,7 +55,9 @@ class _BookSummariesScreenState extends State<BookSummariesScreen> {
             s.bookName.toLowerCase().contains(q) ||
             s.category.toLowerCase().contains(q) ||
             s.authorName.toLowerCase().contains(q) ||
-            s.keyVerseRef.toLowerCase().contains(q);
+            s.keyVerseRef.toLowerCase().contains(q) ||
+            s.keyThemes.toLowerCase().contains(q) ||
+            s.historicalContext.toLowerCase().contains(q);
 
         final matchesTestament = _testamentFilter == 'all' || s.testament == _testamentFilter;
         final matchesCategory = _categoryFilter == null || s.category == _categoryFilter;

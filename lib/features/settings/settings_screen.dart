@@ -607,13 +607,18 @@ class SettingsScreenState extends State<SettingsScreen> {
           ),
           _VersionFeatureItem(
             icon: Icons.history_edu_rounded,
-            title: 'Resumen Bíblico Canónico de los 66 Libros',
-            desc: 'Fichas exhaustivas con autor, fecha, destinatarios, contexto, temas clave, versículo interactivo y aplicación práctica.',
+            title: 'Resumen Bíblico Canónico Enriquecido (66 Libros)',
+            desc: 'Fichas ampliadas con autor, fecha, destinatarios, estructura panorámica, contexto histórico, temas doctrinales, enfoque cristocéntrico y aplicación práctica.',
           ),
           _VersionFeatureItem(
             icon: Icons.person_search_rounded,
-            title: 'Biografías de Escritores Sagrados',
-            desc: 'Vida, llamamiento, grafía original en hebreo/griego y códigos Strong enlazados a definiciones léxicas.',
+            title: 'Biografías Enriquecidas de 35 Escritores Sagrados',
+            desc: 'Etimología del nombre, trasfondo histórico, llamamiento, hitos clave, legado mesiánico y códigos Strong enlazados.',
+          ),
+          _VersionFeatureItem(
+            icon: Icons.balance_rounded,
+            title: 'Módulo Exegético Desplegable (STEPBible, Similitudes y Familias)',
+            desc: 'Similitudes teológicas, árboles de palabras derivadas con buscador interno y accesos STEPBible organizados en tarjetas desplegables.',
           ),
           _VersionFeatureItem(
             icon: Icons.palette_rounded,
@@ -629,31 +634,6 @@ class SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.explore_rounded,
             title: 'Guía de Uso Integral de 9 Pasos',
             desc: 'Recorrido interactivo coordinado que repasa las funciones consolidadas y presenta las novedades de la versión 1.4.0.',
-          ),
-          _VersionFeatureItem(
-            icon: Icons.menu_book_rounded,
-            title: 'Lectura por Capítulo Completo y Swipe',
-            desc: 'Scroll continuo con expansión interlineal al toque y gestos laterales entre capítulos.',
-          ),
-          _VersionFeatureItem(
-            icon: Icons.text_fields_rounded,
-            title: 'Tipografías Académicas SIL OFL',
-            desc: 'Fuentes Ezra SIL, Frank Ruhl Libre, Cardo y Gentium Plus con selector «TT».',
-          ),
-          _VersionFeatureItem(
-            icon: Icons.palette_rounded,
-            title: '5 Resaltadores Teológicos',
-            desc: 'Clasifica versículos o frases en Promesas, Mandamientos, Atributos, Advertencias y Profecía.',
-          ),
-          _VersionFeatureItem(
-            icon: Icons.notifications_active_outlined,
-            title: 'Notificaciones Nativas y Contraste AAA',
-            desc: 'Avisos de actualización en la bandeja de Android con legibilidad óptima claro/oscuro.',
-          ),
-          _VersionFeatureItem(
-            icon: Icons.explore_rounded,
-            title: 'Guía de Uso Interactiva Contextual',
-            desc: 'Recorrido animado automático tras actualizar, repetible siempre en «Ver guía de uso».',
           ),
         ];
     }

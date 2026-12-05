@@ -376,27 +376,127 @@ class _AuthorDetailScreenState extends State<AuthorDetailScreen> {
           ),
           const SizedBox(height: 10),
 
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: borderColor, width: 1.0),
-            ),
-            child: Text(
-              widget.author.biography,
-              style: TextStyle(
-                fontSize: 14.5,
-                height: 1.6,
-                color: bodyColor,
-              ),
-            ),
+          ..._buildBiographyBlocks(
+            biography: widget.author.biography,
+            cardBg: cardBg,
+            borderColor: borderColor,
+            accentGold: accentGold,
+            titleColor: titleColor,
+            bodyColor: bodyColor,
           ),
 
           const SizedBox(height: 32),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildBiographyBlocks({
+    required String biography,
+    required Color cardBg,
+    required Color borderColor,
+    required Color accentGold,
+    required Color titleColor,
+    required Color bodyColor,
+  }) {
+    final trimmed = biography.trim();
+    if (!trimmed.contains('◆ ')) {
+      return [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor, width: 1.0),
+          ),
+          child: Text(
+            trimmed,
+            style: TextStyle(
+              fontSize: 14.5,
+              height: 1.6,
+              color: bodyColor,
+            ),
+          ),
+        ),
+      ];
+    }
+
+    final blocks = trimmed.split(RegExp(r'\n\n(?=◆ )'));
+    final widgets = <Widget>[];
+    for (int i = 0; i < blocks.length; i++) {
+      final raw = blocks[i].trim();
+      if (raw.isEmpty) continue;
+      final firstNewline = raw.indexOf('\n');
+      String heading = '';
+      String body = raw;
+      if (raw.startsWith('◆ ') && firstNewline > 0) {
+        heading = raw.substring(2, firstNewline).trim();
+        body = raw.substring(firstNewline + 1).trim();
+      }
+      final lower = heading.toLowerCase();
+      IconData icon = Icons.menu_book_rounded;
+      if (lower.contains('significado') || lower.contains('nombre') || lower.contains('trasfondo')) {
+        icon = Icons.translate_rounded;
+      } else if (lower.contains('llamamiento') ||
+          lower.contains('conversión') ||
+          lower.contains('vocación') ||
+          lower.contains('discipulado') ||
+          lower.contains('consagración') ||
+          lower.contains('fidelidad') ||
+          lower.contains('fracaso') ||
+          lower.contains('sabiduría')) {
+        icon = Icons.auto_awesome_rounded;
+      } else if (lower.contains('hitos') || lower.contains('literaria')) {
+        icon = Icons.history_edu_rounded;
+      } else if (lower.contains('legado') || lower.contains('mesián')) {
+        icon = Icons.workspace_premium_rounded;
+      }
+
+      widgets.add(
+        Container(
+          margin: EdgeInsets.only(bottom: i == blocks.length - 1 ? 0 : 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderColor, width: 1.0),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (heading.isNotEmpty) ...[
+                Row(
+                  children: [
+                    Icon(icon, size: 17, color: accentGold),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        heading,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: accentGold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
+              Text(
+                body,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.58,
+                  color: bodyColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return widgets;
   }
 
   Widget _buildAuthorMetaRow({

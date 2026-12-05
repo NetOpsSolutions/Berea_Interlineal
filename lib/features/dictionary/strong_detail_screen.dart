@@ -379,132 +379,10 @@ class _StrongDetailScreenState extends State<StrongDetailScreen> {
       return const SizedBox.shrink();
     }
 
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.balance_rounded, size: 20, color: Color(0xFFD97706)),
-              const SizedBox(width: 8),
-              Text(
-                'Similitudes y Comparaciones Teológicas',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (compRelations.isNotEmpty) ...[
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: compRelations.map((rel) {
-                final prefix = rel.language == 'hebrew' ? 'H' : 'G';
-                return InkWell(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => StrongDetailScreen(
-                          language: rel.language,
-                          code: rel.code,
-                          showExegesisSections: widget.showExegesisSections,
-                        ),
-                      ),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF2C2218) : const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF78350F) : const Color(0xFFF59E0B),
-                        width: 1.0,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withAlpha(20),
-                          blurRadius: 2,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFD97706),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '$prefix${rel.code}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          rel.lemma,
-                          style: StudyService.instance.originalScriptStyle(
-                            isHebrew: rel.language == 'hebrew',
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF78350F),
-                          ),
-                        ),
-                        if (rel.pronunciation.isNotEmpty) ...[
-                          const SizedBox(width: 4),
-                          Text(
-                            '(${rel.pronunciation})',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isDark ? const Color(0xFFD1D5DB) : const Color(0xFF4B5563),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 10),
-          ],
-          if (hasNote)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF251C15) : const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF6B4826) : const Color(0xFFFDE68A),
-                  width: 1.0,
-                ),
-              ),
-              child: Text(
-                entry.similarities,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  height: 1.5,
-                  color: isDark ? const Color(0xFFF3F4F6) : const Color(0xFF374151),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return _CollapsibleSimilaritiesSection(
+      compRelations: compRelations,
+      note: entry.similarities.trim(),
+      showExegesisSections: widget.showExegesisSections,
     );
   }
 
@@ -515,102 +393,9 @@ class _StrongDetailScreenState extends State<StrongDetailScreen> {
     final derived = relations.where((r) => r.relationType == 'parent_of').toList();
     if (derived.isEmpty) return const SizedBox.shrink();
 
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.nature_people_rounded, size: 20, color: Color(0xFF059669)),
-              const SizedBox(width: 8),
-              Text(
-                'Familia de Palabras Derivadas (${derived.length})',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? const Color(0xFFA7F3D0) : const Color(0xFF065F46),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: derived.map((rel) {
-              final prefix = rel.language == 'hebrew' ? 'H' : 'G';
-              return InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => StrongDetailScreen(
-                        language: rel.language,
-                        code: rel.code,
-                        showExegesisSections: widget.showExegesisSections,
-                      ),
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF132B20) : const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF047857) : const Color(0xFF6EE7B7),
-                      width: 1.0,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF059669),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '$prefix${rel.code}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        rel.lemma,
-                        style: StudyService.instance.originalScriptStyle(
-                          isHebrew: rel.language == 'hebrew',
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? const Color(0xFFA7F3D0) : const Color(0xFF064E3B),
-                        ),
-                      ),
-                      if (rel.pronunciation.isNotEmpty) ...[
-                        const SizedBox(width: 4),
-                        Text(
-                          '(${rel.pronunciation})',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF4B5563),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
+    return _CollapsibleDerivedFamilySection(
+      derived: derived,
+      showExegesisSections: widget.showExegesisSections,
     );
   }
 
@@ -846,6 +631,529 @@ class _Section extends StatelessWidget {
           const SizedBox(height: 8),
           child,
         ],
+      ),
+    );
+  }
+}
+
+class _CollapsibleSimilaritiesSection extends StatefulWidget {
+  final List<StrongRelationItem> compRelations;
+  final String note;
+  final bool showExegesisSections;
+
+  const _CollapsibleSimilaritiesSection({
+    required this.compRelations,
+    required this.note,
+    required this.showExegesisSections,
+  });
+
+  @override
+  State<_CollapsibleSimilaritiesSection> createState() =>
+      _CollapsibleSimilaritiesSectionState();
+}
+
+class _CollapsibleSimilaritiesSectionState
+    extends State<_CollapsibleSimilaritiesSection> {
+  bool _expanded = false;
+
+  String _subtitle() {
+    final count = widget.compRelations.length;
+    final hasNote = widget.note.isNotEmpty;
+    if (count > 0 && hasNote) {
+      final termLabel = count == 1 ? '1 término afín' : '$count términos afines';
+      return '$termLabel y nota doctrinal • ${_expanded ? 'Toca para plegar' : 'Toca para desplegar'}';
+    }
+    if (count > 0) {
+      final termLabel = count == 1 ? '1 término afín' : '$count términos afines';
+      return '$termLabel • ${_expanded ? 'Toca para plegar' : 'Toca para desplegar'}';
+    }
+    return 'Nota comparativa doctrinal • ${_expanded ? 'Toca para plegar' : 'Toca para desplegar'}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final headerColor = isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E);
+    final borderColor = isDark ? const Color(0xFF78350F) : const Color(0xFFF59E0B);
+    final bgColor = isDark ? const Color(0xFF251C15) : const Color(0xFFFFFBEB);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Container(
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: borderColor.withValues(alpha: isDark ? 0.8 : 0.65), width: 1.0),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD97706).withValues(alpha: isDark ? 0.22 : 0.14),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: const Icon(
+                        Icons.balance_rounded,
+                        size: 18,
+                        color: Color(0xFFD97706),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.compRelations.isNotEmpty
+                                ? 'Similitudes y Comparaciones Teológicas (${widget.compRelations.length})'
+                                : 'Similitudes y Comparaciones Teológicas',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: headerColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _subtitle(),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11.5,
+                              color: isDark ? const Color(0xFFD6C3A5) : const Color(0xFF78593A),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF3A2A1C) : const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: borderColor.withValues(alpha: 0.7), width: 0.8),
+                      ),
+                      child: Icon(
+                        _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                        size: 20,
+                        color: headerColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_expanded)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Divider(
+                      height: 16,
+                      color: borderColor.withValues(alpha: 0.35),
+                    ),
+                    if (widget.compRelations.isNotEmpty) ...[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: widget.compRelations.map((rel) {
+                          final prefix = rel.language == 'hebrew' ? 'H' : 'G';
+                          return InkWell(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => StrongDetailScreen(
+                                    language: rel.language,
+                                    code: rel.code,
+                                    showExegesisSections: widget.showExegesisSections,
+                                  ),
+                                ),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: isDark ? const Color(0xFF2C2218) : const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: borderColor,
+                                  width: 1.0,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withAlpha(20),
+                                    blurRadius: 2,
+                                    offset: const Offset(0, 1),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFD97706),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      '$prefix${rel.code}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    rel.lemma,
+                                    style: StudyService.instance.originalScriptStyle(
+                                      isHebrew: rel.language == 'hebrew',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: isDark
+                                          ? const Color(0xFFFDE68A)
+                                          : const Color(0xFF78350F),
+                                    ),
+                                  ),
+                                  if (rel.pronunciation.isNotEmpty) ...[
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '(${rel.pronunciation})',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark
+                                            ? const Color(0xFFD1D5DB)
+                                            : const Color(0xFF4B5563),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      if (widget.note.isNotEmpty) const SizedBox(height: 12),
+                    ],
+                    if (widget.note.isNotEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF1E1712) : Colors.white.withAlpha(200),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isDark ? const Color(0xFF6B4826) : const Color(0xFFFDE68A),
+                            width: 0.9,
+                          ),
+                        ),
+                        child: Text(
+                          widget.note,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            height: 1.5,
+                            color: isDark ? const Color(0xFFF3F4F6) : const Color(0xFF374151),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CollapsibleDerivedFamilySection extends StatefulWidget {
+  final List<StrongRelationItem> derived;
+  final bool showExegesisSections;
+
+  const _CollapsibleDerivedFamilySection({
+    required this.derived,
+    required this.showExegesisSections,
+  });
+
+  @override
+  State<_CollapsibleDerivedFamilySection> createState() =>
+      _CollapsibleDerivedFamilySectionState();
+}
+
+class _CollapsibleDerivedFamilySectionState
+    extends State<_CollapsibleDerivedFamilySection> {
+  static const int _initialVisibleLimit = 24;
+  bool _expanded = false;
+  bool _showAll = false;
+  String _filter = '';
+  final TextEditingController _filterCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _filterCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final headerColor = isDark ? const Color(0xFFA7F3D0) : const Color(0xFF065F46);
+    final borderColor = isDark ? const Color(0xFF047857) : const Color(0xFF6EE7B7);
+    final bgColor = isDark ? const Color(0xFF12231B) : const Color(0xFFECFDF5);
+    final total = widget.derived.length;
+
+    final query = _filter.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? widget.derived
+        : widget.derived.where((rel) {
+            final prefix = rel.language == 'hebrew' ? 'h' : 'g';
+            final codeStr = '$prefix${rel.code}';
+            return codeStr.contains(query) ||
+                '${rel.code}'.contains(query) ||
+                rel.lemma.toLowerCase().contains(query) ||
+                rel.pronunciation.toLowerCase().contains(query);
+          }).toList();
+
+    final visible = (_showAll || query.isNotEmpty || filtered.length <= _initialVisibleLimit)
+        ? filtered
+        : filtered.take(_initialVisibleLimit).toList();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Container(
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: borderColor.withValues(alpha: isDark ? 0.85 : 0.9),
+            width: 1.0,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF059669).withValues(alpha: isDark ? 0.24 : 0.14),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: const Icon(
+                        Icons.account_tree_rounded,
+                        size: 18,
+                        color: Color(0xFF059669),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Familia de Palabras Derivadas ($total)',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: headerColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            total == 1
+                                ? '1 término nacido de esta raíz • ${_expanded ? 'Toca para plegar' : 'Toca para desplegar'}'
+                                : '$total términos nacidos de esta raíz • ${_expanded ? 'Toca para plegar' : 'Toca para desplegar'}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11.5,
+                              color: isDark ? const Color(0xFF9EE6C7) : const Color(0xFF047857),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF163829) : const Color(0xFFD1FAE5),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: borderColor, width: 0.8),
+                      ),
+                      child: Icon(
+                        _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                        size: 20,
+                        color: headerColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_expanded)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Divider(
+                      height: 16,
+                      color: borderColor.withValues(alpha: 0.4),
+                    ),
+                    if (total > 12) ...[
+                      TextField(
+                        controller: _filterCtrl,
+                        onChanged: (v) => setState(() => _filter = v),
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          hintText: 'Filtrar derivados (código, lema o pronunciación)…',
+                          prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                          suffixIcon: _filter.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.close_rounded, size: 16),
+                                  onPressed: () {
+                                    _filterCtrl.clear();
+                                    setState(() => _filter = '');
+                                  },
+                                )
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (visible.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          'No se encontraron términos derivados para "$_filter".',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    else
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: visible.map((rel) {
+                          final prefix = rel.language == 'hebrew' ? 'H' : 'G';
+                          return InkWell(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => StrongDetailScreen(
+                                    language: rel.language,
+                                    code: rel.code,
+                                    showExegesisSections: widget.showExegesisSections,
+                                  ),
+                                ),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: isDark ? const Color(0xFF132B20) : Colors.white.withAlpha(210),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: borderColor,
+                                  width: 1.0,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF059669),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      '$prefix${rel.code}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    rel.lemma,
+                                    style: StudyService.instance.originalScriptStyle(
+                                      isHebrew: rel.language == 'hebrew',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: isDark
+                                          ? const Color(0xFFA7F3D0)
+                                          : const Color(0xFF064E3B),
+                                    ),
+                                  ),
+                                  if (rel.pronunciation.isNotEmpty) ...[
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '(${rel.pronunciation})',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark
+                                            ? const Color(0xFF9CA3AF)
+                                            : const Color(0xFF4B5563),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    if (!_showAll && query.isEmpty && filtered.length > _initialVisibleLimit) ...[
+                      const SizedBox(height: 12),
+                      Center(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: headerColor,
+                            side: BorderSide(color: borderColor),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () => setState(() => _showAll = true),
+                          icon: const Icon(Icons.unfold_more_rounded, size: 16),
+                          label: Text(
+                            'Mostrar los ${filtered.length - _initialVisibleLimit} términos restantes ($total en total)',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
