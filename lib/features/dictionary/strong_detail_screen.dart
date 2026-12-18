@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../core/theme.dart';
 import '../../data/book_catalog.dart';
 import '../../data/database_service.dart';
 import '../../data/models.dart';
@@ -20,6 +22,48 @@ class StrongDetailScreen extends StatefulWidget {
     this.showExegesisSections = true,
   });
 
+  static String formatStrongEntryForCopy(
+    StrongEntry entry, [
+    List<Occurrence> occurrences = const [],
+  ]) {
+    final isHebrew = entry.language == 'hebrew';
+    final prefix = isHebrew ? 'H' : 'G';
+    final langLabel = isHebrew ? 'Hebreo' : 'Griego';
+
+    final sb = StringBuffer();
+    sb.writeln('🔤 Diccionario Strong ($langLabel #$prefix${entry.code})');
+    sb.writeln('Lema: ${entry.lemma}');
+    if (entry.pronunciation.trim().isNotEmpty) {
+      sb.writeln('Pronunciación: ${entry.pronunciation.trim()}');
+    }
+    sb.writeln('━━━━━━━━━━━━━━━━━━━━━━');
+    if (entry.derivation.trim().isNotEmpty) {
+      sb.writeln('🌱 Derivación:\n${entry.derivation.trim()}');
+    }
+    if (entry.definition.trim().isNotEmpty) {
+      sb.writeln('\n📖 Definición Strong:\n${entry.definition.trim()}');
+    }
+    if (entry.rvDefinition.trim().isNotEmpty) {
+      sb.writeln('\n📜 Definición en RV:\n${entry.rvDefinition.trim()}');
+    }
+    if (entry.stepbible.trim().isNotEmpty) {
+      sb.writeln('\n🎓 Léxico STEPBible:\n${entry.stepbible.trim()}');
+    }
+    if (occurrences.isNotEmpty) {
+      final totalOcc = occurrences.fold<int>(0, (sum, o) => sum + o.occurrences);
+      final sorted = List<Occurrence>.from(occurrences)
+        ..sort((a, b) => b.occurrences.compareTo(a.occurrences));
+      final topBooks = sorted
+          .take(6)
+          .map((o) => '${BookCatalog.nameById(o.bookId)} (${o.occurrences})')
+          .join(', ');
+      sb.writeln('\n📚 Concordancia: $totalOcc apariciones en ${occurrences.length} libros');
+      sb.writeln('Libros principales: $topBooks');
+    }
+    sb.writeln('\n— Berea Interlineal (Hechos 17:11)');
+    return sb.toString().trim();
+  }
+
   @override
   State<StrongDetailScreen> createState() => _StrongDetailScreenState();
 }
@@ -28,6 +72,8 @@ class _StrongDetailScreenState extends State<StrongDetailScreen> {
   late Future<StrongEntry?> _entryFuture;
   late Future<List<Occurrence>> _occurrencesFuture;
   late Future<List<StrongRelationItem>> _relationsFuture;
+  StrongEntry? _loadedEntry;
+  List<Occurrence> _loadedOccurrences = const [];
 
   @override
   void initState() {
@@ -37,11 +83,36 @@ class _StrongDetailScreenState extends State<StrongDetailScreen> {
 
   void _loadData() {
     _entryFuture =
-        DatabaseService.instance.getStrong(widget.language, widget.code);
+        DatabaseService.instance.getStrong(widget.language, widget.code).then((e) {
+      _loadedEntry = e;
+      return e;
+    });
     _occurrencesFuture =
-        DatabaseService.instance.getOccurrences(widget.language, widget.code);
+        DatabaseService.instance.getOccurrences(widget.language, widget.code).then((occ) {
+      _loadedOccurrences = occ;
+      return occ;
+    });
     _relationsFuture =
         DatabaseService.instance.getStrongRelations(widget.language, widget.code);
+  }
+
+  Future<void> _copyStrongEntry() async {
+    final entry = _loadedEntry ?? await _entryFuture;
+    if (entry == null) return;
+    final occ = _loadedOccurrences.isNotEmpty
+        ? _loadedOccurrences
+        : await _occurrencesFuture;
+    final prefix = entry.language == 'hebrew' ? 'H' : 'G';
+    final text = StrongDetailScreen.formatStrongEntryForCopy(entry, occ);
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    AppSnackBar.show(
+      context,
+      icon: Icons.copy_rounded,
+      tone: AppSnackBarTone.success,
+      message: 'Strong #$prefix${entry.code} (${entry.lemma}) copiado con referencias',
+      duration: const Duration(seconds: 2),
+    );
   }
 
   String get _languageLabel =>
@@ -55,6 +126,13 @@ class _StrongDetailScreenState extends State<StrongDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Strong $_languageLabel #$prefix${widget.code}'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.copy_rounded),
+            tooltip: 'Copiar palabra, significado y referencias',
+            onPressed: _copyStrongEntry,
+          ),
+        ],
       ),
       body: FutureBuilder<StrongEntry?>(
         future: _entryFuture,
@@ -80,9 +158,10 @@ class _StrongDetailScreenState extends State<StrongDetailScreen> {
           final entry = snapshot.data!;
           final isHebrew = entry.language == 'hebrew';
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
+          return SelectionArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Cabecera con lema y pronunciación
@@ -289,6 +368,7 @@ class _StrongDetailScreenState extends State<StrongDetailScreen> {
                   },
                 ),
               ],
+            ),
             ),
           );
         },

@@ -134,17 +134,29 @@ class BibleScreenState extends State<BibleScreen> {
       }
     });
 
+    bool shouldScrollToTarget = false;
     if (widget.initialBookId != null) {
       final b = BookCatalog.byId(widget.initialBookId!);
       if (b != null) {
         _testament = b.testament;
         _bookId = b.id;
-        _chapter = widget.initialChapter ?? 1;
+        _chapter = (widget.initialChapter ?? 1).clamp(1, b.chapters);
         _verse = widget.initialVerse ?? 1;
         _expandedVerseNumber = widget.initialVerse;
+        shouldScrollToTarget = widget.initialVerse != null;
+      }
+    } else if (StudyService.instance.hasSavedReadingPosition) {
+      final study = StudyService.instance;
+      final b = BookCatalog.byId(study.lastBookId);
+      if (b != null) {
+        _testament = b.testament;
+        _bookId = b.id;
+        _chapter = study.lastChapter.clamp(1, b.chapters);
+        _verse = study.lastVerse < 1 ? 1 : study.lastVerse;
+        shouldScrollToTarget = _verse > 1;
       }
     }
-    _load(scrollToTargetVerse: widget.initialVerse != null);
+    _load(scrollToTargetVerse: shouldScrollToTarget);
   }
 
   @override
@@ -282,6 +294,11 @@ class BibleScreenState extends State<BibleScreen> {
     }
 
     if (activeVerse != null) {
+      StudyService.instance.saveLastReadingPosition(
+        bookId: _bookId,
+        chapter: _chapter,
+        verse: activeVerse.verse,
+      );
       StudyService.instance.addToHistory(
         bookId: _bookId,
         chapter: _chapter,
@@ -388,6 +405,11 @@ class BibleScreenState extends State<BibleScreen> {
         _currentVerse = _chapterVerses.where((v) => v.verse == _verse).firstOrNull ?? _currentVerse;
       });
       if (_currentVerse != null && _currentVerse!.verse == _verse) {
+        StudyService.instance.saveLastReadingPosition(
+          bookId: _bookId,
+          chapter: _chapter,
+          verse: _verse,
+        );
         StudyService.instance.addToHistory(
           bookId: _bookId,
           chapter: _chapter,
@@ -409,6 +431,11 @@ class BibleScreenState extends State<BibleScreen> {
         _currentVerse = _chapterVerses.where((v) => v.verse == _verse).firstOrNull ?? _currentVerse;
       });
       if (_currentVerse != null && _currentVerse!.verse == _verse) {
+        StudyService.instance.saveLastReadingPosition(
+          bookId: _bookId,
+          chapter: _chapter,
+          verse: _verse,
+        );
         StudyService.instance.addToHistory(
           bookId: _bookId,
           chapter: _chapter,
@@ -498,10 +525,13 @@ class BibleScreenState extends State<BibleScreen> {
   Future<void> _pickParallelTranslation({required bool isPrimary}) async {
     final study = StudyService.instance;
     final current = isPrimary ? study.parallelPrimaryCode : study.parallelSecondaryCode;
+    final other = isPrimary ? study.parallelSecondaryCode : study.parallelPrimaryCode;
     final chosen = await TranslationPickerSheet.show(
       context,
       title: isPrimary ? 'Versión Principal (A)' : 'Versión Paralela (B)',
       selectedCode: current,
+      disabledCode: other,
+      disabledLabel: isPrimary ? 'Activa en B' : 'Activa en A',
       isNewTestament: _book.testament == 2,
       catalog: _translationsCatalog,
     );
@@ -1141,10 +1171,14 @@ class BibleScreenState extends State<BibleScreen> {
                   ),
                   onPressed: () async {
                     if (primaryIsLxxNt) {
-                      await study.setParallelPrimaryCode('original');
+                      final fallback =
+                          study.parallelSecondaryCode == 'original' ? 'rv60' : 'original';
+                      await study.setParallelPrimaryCode(fallback);
                     }
                     if (secondaryIsLxxNt) {
-                      await study.setParallelSecondaryCode('original');
+                      final fallback =
+                          study.parallelPrimaryCode == 'original' ? 'vbl' : 'original';
+                      await study.setParallelSecondaryCode(fallback);
                     }
                     await _loadParallelTexts();
                   },
@@ -1274,6 +1308,11 @@ class BibleScreenState extends State<BibleScreen> {
                     });
                     if (willExpand) {
                       _loadTopCrossRefsForVerse(v);
+                      StudyService.instance.saveLastReadingPosition(
+                        bookId: v.bookId,
+                        chapter: v.chapter,
+                        verse: v.verse,
+                      );
                     }
                     StudyService.instance.addToHistory(
                       bookId: v.bookId,
@@ -3442,6 +3481,45 @@ class _WordDetailSheetState extends State<WordDetailSheet> {
     );
   }
 
+  Future<void> _copyWordDetail() async {
+    final w = widget.word;
+    final isHe = w.language == 'hebrew';
+    final langLabel = isHe ? 'Hebreo' : 'Griego';
+    final prefix = isHe ? 'H' : 'G';
+    final strongRef = w.strongCode != null ? '#$prefix${w.strongCode}' : '—';
+    final parsed = ParsingDecoder.decode(w.parsing, w.language);
+
+    final sb = StringBuffer();
+    sb.writeln('Estudio Léxico ($langLabel $strongRef)');
+    sb.writeln('Palabra: ${w.surface} (${w.translation})');
+    if (w.lemma.trim().isNotEmpty) {
+      sb.writeln('Lema: ${w.lemma}');
+    }
+    if (_entry != null && _entry!.pronunciation.trim().isNotEmpty) {
+      sb.writeln('Pronunciación: ${_entry!.pronunciation.trim()}');
+    }
+    if (w.parsing.trim().isNotEmpty) {
+      sb.writeln('Morfología: ${w.parsing} — $parsed');
+    }
+    if (_entry != null && _entry!.definition.trim().isNotEmpty) {
+      sb.writeln('\nDefinición Strong:\n${_entry!.definition.trim()}');
+    }
+    if (_entry != null && _entry!.rvDefinition.trim().isNotEmpty) {
+      sb.writeln('\nTraducción RV:\n${_entry!.rvDefinition.trim()}');
+    }
+    sb.writeln('\n— Berea Interlineal (Hechos 17:11)');
+
+    await Clipboard.setData(ClipboardData(text: sb.toString().trim()));
+    if (!mounted) return;
+    AppSnackBar.show(
+      context,
+      icon: Icons.copy_rounded,
+      tone: AppSnackBarTone.success,
+      message: 'Palabra $strongRef copiada al portapapeles',
+      duration: const Duration(seconds: 2),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -3458,21 +3536,28 @@ class _WordDetailSheetState extends State<WordDetailSheet> {
           color: t.colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text('Detalle Léxico y Morfológico', style: t.textTheme.titleLarge),
-                  ),
-                  IconButton.filledTonal(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
+        child: SelectionArea(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('Detalle Léxico y Morfológico', style: t.textTheme.titleLarge),
+                    ),
+                    IconButton.filledTonal(
+                      tooltip: 'Copiar palabra y significado',
+                      onPressed: _copyWordDetail,
+                      icon: const Icon(Icons.copy_rounded, size: 19),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.filledTonal(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
               const SizedBox(height: 16),
               Container(
                 width: double.infinity,
@@ -3606,7 +3691,8 @@ class _WordDetailSheetState extends State<WordDetailSheet> {
                     color: t.colorScheme.onSurfaceVariant,
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

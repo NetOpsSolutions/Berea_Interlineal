@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../core/theme.dart';
 import '../../data/book_catalog.dart';
 import '../../data/database_service.dart';
 import '../../data/models.dart';
@@ -183,6 +185,24 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
+  Future<void> _copyQuickPassage(String displayTitle) async {
+    if (_verses.isEmpty) return;
+    final body = _verses.length == 1
+        ? '«${_verses.first.translation}»'
+        : _verses.map((v) => '${v.verse}. ${v.translation}').join('\n');
+    await Clipboard.setData(
+      ClipboardData(text: '$body\n— $displayTitle (RV1960) • Berea Interlineal'),
+    );
+    if (!mounted) return;
+    AppSnackBar.show(
+      context,
+      icon: Icons.copy_rounded,
+      tone: AppSnackBarTone.success,
+      message: '$displayTitle copiado al portapapeles',
+      duration: const Duration(seconds: 2),
+    );
+  }
+
   void _openInBible() {
     Navigator.of(context).popUntil((route) => route.isFirst);
     widget.onOpenFullReader?.call(widget.bookId, widget.chapter, widget.verse);
@@ -351,6 +371,12 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
                         ],
                       ),
                     ),
+                    if (_verses.isNotEmpty)
+                      IconButton(
+                        icon: Icon(Icons.copy_rounded, color: accentGold, size: 20),
+                        tooltip: 'Copiar pasaje',
+                        onPressed: () => _copyQuickPassage(displayTitle),
+                      ),
                     IconButton(
                       icon: const Icon(Icons.close_rounded),
                       tooltip: 'Cerrar ventana',
@@ -376,10 +402,11 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
                               ),
                             ),
                           )
-                        : ListView(
-                            controller: scrollController,
-                            padding: const EdgeInsets.all(16),
-                            children: [
+                        : SelectionArea(
+                            child: ListView(
+                              controller: scrollController,
+                              padding: const EdgeInsets.all(16),
+                              children: [
                               // Traducción en español (Reina-Valera 1960) del versículo o rango
                               Container(
                                 padding: const EdgeInsets.all(14),
@@ -625,6 +652,7 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
                                 ),
                               ),
                             ],
+                            ),
                           ),
               ),
 

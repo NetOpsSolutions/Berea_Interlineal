@@ -11,6 +11,8 @@ import '../../data/study_service.dart';
 class TranslationPickerSheet extends StatelessWidget {
   final String title;
   final String selectedCode;
+  final String? disabledCode;
+  final String? disabledLabel;
   final List<BibleTranslation> catalog;
   final bool isNewTestament;
 
@@ -18,6 +20,8 @@ class TranslationPickerSheet extends StatelessWidget {
     super.key,
     required this.title,
     required this.selectedCode,
+    this.disabledCode,
+    this.disabledLabel,
     required this.catalog,
     required this.isNewTestament,
   });
@@ -26,6 +30,8 @@ class TranslationPickerSheet extends StatelessWidget {
     BuildContext context, {
     required String title,
     required String selectedCode,
+    String? disabledCode,
+    String? disabledLabel,
     required bool isNewTestament,
     List<BibleTranslation>? catalog,
   }) async {
@@ -38,6 +44,8 @@ class TranslationPickerSheet extends StatelessWidget {
       builder: (_) => TranslationPickerSheet(
         title: title,
         selectedCode: selectedCode,
+        disabledCode: disabledCode,
+        disabledLabel: disabledLabel,
         catalog: list,
         isNewTestament: isNewTestament,
       ),
@@ -132,114 +140,146 @@ class TranslationPickerSheet extends StatelessWidget {
                         ),
                         ...entry.value.map((t) {
                           final isSelected = t.code == selectedCode;
+                          final isDisabled =
+                              disabledCode != null && t.code == disabledCode && !isSelected;
                           final isOtBadge = t.isOtOnly;
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 8),
-                            child: Material(
-                              color: isSelected
-                                  ? accentGold.withValues(alpha: isDark ? 0.18 : 0.14)
-                                  : cardBg,
-                              borderRadius: BorderRadius.circular(12),
-                              child: InkWell(
+                            child: Opacity(
+                              opacity: isDisabled ? 0.55 : 1.0,
+                              child: Material(
+                                color: isSelected
+                                    ? accentGold.withValues(alpha: isDark ? 0.18 : 0.14)
+                                    : cardBg,
                                 borderRadius: BorderRadius.circular(12),
-                                onTap: () => Navigator.of(context).pop(t.code),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 11,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: isSelected ? accentGold : borderColor,
-                                      width: isSelected ? 1.5 : 0.9,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: isDisabled
+                                      ? null
+                                      : () => Navigator.of(context).pop(t.code),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 11,
                                     ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: isSelected
-                                              ? accentGold
-                                              : accentGold.withValues(alpha: 0.14),
-                                          borderRadius: BorderRadius.circular(7),
-                                        ),
-                                        child: Text(
-                                          t.shortName,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w900,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: isSelected ? accentGold : borderColor,
+                                        width: isSelected ? 1.5 : 0.9,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
                                             color: isSelected
-                                                ? (isDark
-                                                    ? const Color(0xFF1B1613)
-                                                    : Colors.white)
-                                                : accentGold,
+                                                ? accentGold
+                                                : accentGold.withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(7),
+                                          ),
+                                          child: Text(
+                                            t.shortName,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w900,
+                                              color: isSelected
+                                                  ? (isDark
+                                                      ? const Color(0xFF1B1613)
+                                                      : Colors.white)
+                                                  : accentGold,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Wrap(
-                                              spacing: 6,
-                                              crossAxisAlignment: WrapCrossAlignment.center,
-                                              children: [
-                                                Text(
-                                                  t.name,
-                                                  style: TextStyle(
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: titleColor,
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                crossAxisAlignment: WrapCrossAlignment.center,
+                                                children: [
+                                                  Text(
+                                                    t.name,
+                                                    style: TextStyle(
+                                                      fontSize: 14,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: titleColor,
+                                                    ),
                                                   ),
-                                                ),
-                                                if (isOtBadge)
-                                                  Container(
-                                                    padding: const EdgeInsets.symmetric(
-                                                      horizontal: 5,
-                                                      vertical: 1.5,
-                                                    ),
-                                                    decoration: BoxDecoration(
-                                                      color: isNewTestament
-                                                          ? Colors.amber.withValues(alpha: 0.22)
-                                                          : accentGold.withValues(alpha: 0.14),
-                                                      borderRadius: BorderRadius.circular(5),
-                                                    ),
-                                                    child: Text(
-                                                      'Solo AT',
-                                                      style: TextStyle(
-                                                        fontSize: 9.5,
-                                                        fontWeight: FontWeight.w800,
-                                                        color: accentGold,
+                                                  if (isDisabled)
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 1.5,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: isDark
+                                                            ? const Color(0xFF3A2F26)
+                                                            : const Color(0xFFDCC9A8),
+                                                        borderRadius: BorderRadius.circular(5),
+                                                      ),
+                                                      child: Text(
+                                                        disabledLabel ?? 'En uso en el otro lado',
+                                                        style: TextStyle(
+                                                          fontSize: 9.5,
+                                                          fontWeight: FontWeight.w800,
+                                                          color: mutedColor,
+                                                        ),
                                                       ),
                                                     ),
-                                                  ),
-                                              ],
-                                            ),
-                                            if (t.description.isNotEmpty) ...[
-                                              const SizedBox(height: 3),
-                                              Text(
-                                                t.description,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 11.5,
-                                                  color: mutedColor,
-                                                ),
+                                                  if (isOtBadge)
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(
+                                                        horizontal: 5,
+                                                        vertical: 1.5,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: isNewTestament
+                                                            ? Colors.amber.withValues(alpha: 0.22)
+                                                            : accentGold.withValues(alpha: 0.14),
+                                                        borderRadius: BorderRadius.circular(5),
+                                                      ),
+                                                      child: Text(
+                                                        'Solo AT',
+                                                        style: TextStyle(
+                                                          fontSize: 9.5,
+                                                          fontWeight: FontWeight.w800,
+                                                          color: accentGold,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
                                               ),
+                                              if (t.description.isNotEmpty) ...[
+                                                const SizedBox(height: 3),
+                                                Text(
+                                                  t.description,
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    color: mutedColor,
+                                                  ),
+                                                ),
+                                              ],
                                             ],
-                                          ],
+                                          ),
                                         ),
-                                      ),
-                                      if (isSelected)
-                                        Icon(Icons.check_circle_rounded,
-                                            color: accentGold, size: 20),
-                                    ],
+                                        if (isSelected)
+                                          Icon(Icons.check_circle_rounded,
+                                              color: accentGold, size: 20)
+                                        else if (isDisabled)
+                                          Icon(Icons.block_rounded,
+                                              color: mutedColor, size: 18),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),

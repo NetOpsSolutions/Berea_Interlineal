@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../core/theme.dart';
 import '../../data/book_catalog.dart';
 import '../../data/database_service.dart';
 import '../../data/models.dart';
@@ -17,18 +19,61 @@ class AuthorDetailScreen extends StatefulWidget {
     this.onOpenVerse,
   });
 
+  static String formatAuthorForCopy(
+    BiblicalAuthor author, [
+    List<BookSummary> books = const [],
+  ]) {
+    final sb = StringBuffer();
+    final strongPart =
+        author.strongCode != null && author.strongCode!.trim().isNotEmpty
+            ? ' (${author.strongCode})'
+            : '';
+    sb.writeln('👤 Biografía Bíblica: ${author.nameEs}');
+    if (author.nameOriginal.trim().isNotEmpty) {
+      sb.writeln('Nombre original: ${author.nameOriginal}$strongPart');
+    }
+    sb.writeln('━━━━━━━━━━━━━━━━━━━━━━');
+    sb.writeln('⏳ Época: ${author.era}');
+    sb.writeln('💼 Ocupación: ${author.occupation}');
+    if (author.callingVerse.trim().isNotEmpty) {
+      sb.writeln('📖 Versículo clave: ${author.callingVerse}');
+    }
+    if (books.isNotEmpty) {
+      sb.writeln('📜 Libros redactados: ${books.map((b) => b.bookName).join(', ')}');
+    }
+    sb.writeln('\n${author.biography.trim()}');
+    sb.writeln('\n— Berea Interlineal (Hechos 17:11)');
+    return sb.toString().trim();
+  }
+
   @override
   State<AuthorDetailScreen> createState() => _AuthorDetailScreenState();
 }
 
 class _AuthorDetailScreenState extends State<AuthorDetailScreen> {
   late Future<List<BookSummary>> _booksFuture;
+  List<BookSummary> _loadedBooks = const [];
 
   @override
   void initState() {
     super.initState();
     _booksFuture =
-        DatabaseService.instance.getBooksByAuthorId(widget.author.authorId);
+        DatabaseService.instance.getBooksByAuthorId(widget.author.authorId).then((list) {
+      _loadedBooks = list;
+      return list;
+    });
+  }
+
+  Future<void> _copyText(String text, String message) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    AppSnackBar.show(
+      context,
+      icon: Icons.copy_rounded,
+      tone: AppSnackBarTone.success,
+      message: message,
+      duration: const Duration(seconds: 2),
+    );
   }
 
   void _openStrongCode(String strongCode) {
@@ -85,10 +130,21 @@ class _AuthorDetailScreenState extends State<AuthorDetailScreen> {
       appBar: AppBar(
         title: Text(widget.author.nameEs),
         backgroundColor: isDark ? const Color(0xFF14110E) : const Color(0xFFEDE4CE),
+        actions: [
+          IconButton(
+            icon: Icon(Icons.copy_rounded, color: accentGold),
+            tooltip: 'Copiar biografía completa',
+            onPressed: () => _copyText(
+              AuthorDetailScreen.formatAuthorForCopy(widget.author, _loadedBooks),
+              'Biografía de ${widget.author.nameEs} copiada al portapapeles',
+            ),
+          ),
+        ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
+      body: SelectionArea(
+        child: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
           // Cabecera del Autor con Nombre Original y Código Strong
           Container(
             padding: const EdgeInsets.all(18),
@@ -387,6 +443,7 @@ class _AuthorDetailScreenState extends State<AuthorDetailScreen> {
 
           const SizedBox(height: 32),
         ],
+        ),
       ),
     );
   }
@@ -476,6 +533,24 @@ class _AuthorDetailScreenState extends State<AuthorDetailScreen> {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                           color: accentGold,
+                        ),
+                      ),
+                    ),
+                    Tooltip(
+                      message: 'Copiar sección',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () => _copyText(
+                          '${widget.author.nameEs} — $heading\n\n$body\n\n— Berea Interlineal',
+                          'Sección «$heading» copiada',
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Icon(
+                            Icons.copy_rounded,
+                            size: 16,
+                            color: accentGold.withValues(alpha: 0.85),
+                          ),
                         ),
                       ),
                     ),

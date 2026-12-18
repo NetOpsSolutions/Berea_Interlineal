@@ -62,9 +62,11 @@ Contrasta sin conexión y con fuentes 100% legales y de dominio público / licen
 ### ⏸️ 3. Módulo 4.3 (Pronunciación Fonética y Audio TTS) — En Standby
 * Mantenido en pausa estratégica por decisión del proyecto; sin botones inactivos ni dependencias de audio en esta entrega.
 
-### 🧭 4. Guía Interactiva Renovada v1.4.5 y Preservación Total de Datos
-* Recorrido guiado actualizado destacando **Vista Paralela** y **Referencias Cruzadas TSK** junto a la Enciclopedia de 66 Libros, 35 Biografías y Diccionario Strong enriquecido.
-* 100% de preservación de `logos_user_data.db` (notas, marcadores, resaltados e historial).
+### 🧭 4. Mejoras de Experiencia de Estudio, Reanudación y Copiado
+* **Vista Paralela Inteligente**: Bloqueo visual e intercambio automático para impedir seleccionar la misma traducción en ambos lados simultáneamente.
+* **Reanudación Automática de Lectura**: Al cerrar y volver a abrir la aplicación, Berea retorna exactamente al último libro, capítulo y versículo en el que te encontrabas.
+* **Selección y Copiado Formateado**: Habilitada la selección libre de texto (`SelectionArea`) y botones de copiado rápido con referencias (listo para compartir por mensaje) en **Resúmenes de los 66 Libros**, **Biografías de Escritores**, **Diccionario Strong** (con concordancia), **Detalle de Palabra** y **Vista Rápida**.
+* **Guía Interactiva Renovada v1.4.5**: Recorrido guiado actualizado destacando Vista Paralela y Referencias Cruzadas TSK junto a la Enciclopedia y Diccionario Strong, con 100% de preservación de `logos_user_data.db`.
 
 ---
 

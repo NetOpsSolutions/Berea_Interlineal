@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../core/theme.dart';
 import '../../data/book_catalog.dart';
 import '../../data/database_service.dart';
 import '../../data/models.dart';
@@ -61,6 +63,40 @@ class BookSummarySheet extends StatelessWidget {
       verse: vs,
       rawRef: summary.keyVerseRef,
       onOpenFullReader: onOpenVerse,
+    );
+  }
+
+  static String formatSummaryForCopy(BookSummary summary) {
+    final testLabel =
+        summary.testament == 'OT' ? 'Antiguo Testamento' : 'Nuevo Testamento';
+    final chCount = BookCatalog.findByNameOrId(summary.bookCode)?.chapters;
+    final headerMeta =
+        chCount != null ? '$testLabel • $chCount capítulos' : testLabel;
+
+    final sb = StringBuffer();
+    sb.writeln('📜 Resumen Bíblico: ${summary.bookName}');
+    sb.writeln('$headerMeta • ${summary.category}');
+    sb.writeln('━━━━━━━━━━━━━━━━━━━━━━');
+    sb.writeln('👤 Autor: ${summary.authorName}');
+    sb.writeln('📅 Fecha: ${summary.dateWritten}');
+    sb.writeln('🎯 Destinatarios: ${summary.recipients}');
+    sb.writeln('\n🏛️ Contexto Histórico:\n${summary.historicalContext.trim()}');
+    sb.writeln('\n⭐ Temas Centrales:\n${summary.keyThemes.trim()}');
+    sb.writeln('\n📖 Versículo Clave: ${summary.keyVerseRef}');
+    sb.writeln('\n🌱 Aplicación Práctica:\n${summary.practicalApplication.trim()}');
+    sb.writeln('\n— Berea Interlineal (Hechos 17:11)');
+    return sb.toString().trim();
+  }
+
+  Future<void> _copyText(BuildContext context, String text, String message) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    AppSnackBar.show(
+      context,
+      icon: Icons.copy_rounded,
+      tone: AppSnackBarTone.success,
+      message: message,
+      duration: const Duration(seconds: 2),
     );
   }
 
@@ -188,6 +224,15 @@ class BookSummarySheet extends StatelessWidget {
                       ),
                     ),
                     IconButton(
+                      icon: Icon(Icons.copy_rounded, color: accentGold, size: 21),
+                      tooltip: 'Copiar resumen completo',
+                      onPressed: () => _copyText(
+                        context,
+                        formatSummaryForCopy(summary),
+                        'Resumen de ${summary.bookName} copiado al portapapeles',
+                      ),
+                    ),
+                    IconButton(
                       icon: const Icon(Icons.close_rounded),
                       tooltip: 'Cerrar ficha',
                       onPressed: () => Navigator.of(context).pop(),
@@ -198,12 +243,13 @@ class BookSummarySheet extends StatelessWidget {
 
               const Divider(height: 1),
 
-              // Contenido con los 6 campos canónicos estructurados
+              // Contenido con los 6 campos canónicos estructurados (seleccionable y copiable)
               Expanded(
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
-                  children: [
+                child: SelectionArea(
+                  child: ListView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+                    children: [
                     // 1. Autor y Fecha (Fila Compacta Informativa)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,6 +288,7 @@ class BookSummarySheet extends StatelessWidget {
 
                     // 2. Destinatarios Originales
                     _buildSectionBlock(
+                      context,
                       icon: Icons.groups_rounded,
                       title: 'Destinatarios Originales',
                       content: summary.recipients,
@@ -255,6 +302,7 @@ class BookSummarySheet extends StatelessWidget {
 
                     // 3. Contexto Histórico, Político y Cultural
                     _buildSectionBlock(
+                      context,
                       icon: Icons.account_balance_rounded,
                       title: 'Contexto Histórico, Político y Cultural',
                       content: summary.historicalContext,
@@ -268,6 +316,7 @@ class BookSummarySheet extends StatelessWidget {
 
                     // 4. Temas Centrales Doctrinales
                     _buildSectionBlock(
+                      context,
                       icon: Icons.auto_stories_rounded,
                       title: 'Temas Centrales y Ejes Doctrinales',
                       content: summary.keyThemes,
@@ -348,6 +397,7 @@ class BookSummarySheet extends StatelessWidget {
 
                     // 6. Aplicación Práctica para Hoy
                     _buildSectionBlock(
+                      context,
                       icon: Icons.eco_rounded,
                       title: 'Aplicación Práctica para Hoy',
                       content: summary.practicalApplication,
@@ -357,6 +407,7 @@ class BookSummarySheet extends StatelessWidget {
                       accentColor: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
                     ),
                   ],
+                ),
                 ),
               ),
             ],
@@ -435,7 +486,8 @@ class BookSummarySheet extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionBlock({
+  Widget _buildSectionBlock(
+    BuildContext context, {
     required IconData icon,
     required String title,
     required String content,
@@ -478,6 +530,18 @@ class BookSummarySheet extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     color: accentColor,
                   ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                icon: Icon(Icons.copy_rounded, size: 16, color: accentColor.withValues(alpha: 0.85)),
+                tooltip: 'Copiar sección',
+                onPressed: () => _copyText(
+                  context,
+                  '${summary.bookName} — $title\n\n${content.trim()}\n\n— Berea Interlineal',
+                  'Sección «$title» copiada',
                 ),
               ),
             ],

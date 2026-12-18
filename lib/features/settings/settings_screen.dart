@@ -180,6 +180,8 @@ class SettingsScreenState extends State<SettingsScreen> {
                                           context,
                                           title: 'Versión Principal (A)',
                                           selectedCode: study.parallelPrimaryCode,
+                                          disabledCode: study.parallelSecondaryCode,
+                                          disabledLabel: 'Activa en B',
                                           isNewTestament: false,
                                         );
                                         if (chosen != null) {
@@ -204,6 +206,8 @@ class SettingsScreenState extends State<SettingsScreen> {
                                           context,
                                           title: 'Versión Paralela (B)',
                                           selectedCode: study.parallelSecondaryCode,
+                                          disabledCode: study.parallelPrimaryCode,
+                                          disabledLabel: 'Activa en A',
                                           isNewTestament: false,
                                         );
                                         if (chosen != null) {

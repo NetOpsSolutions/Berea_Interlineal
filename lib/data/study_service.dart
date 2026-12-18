@@ -322,6 +322,9 @@ class StudyService extends ChangeNotifier {
   static const String _keyParallelPrimaryCode = 'parallel_primary_code';
   static const String _keyParallelSecondaryCode = 'parallel_secondary_code';
   static const String _keyCompareSelectedCodes = 'compare_selected_codes';
+  static const String _keyLastBookId = 'logos_last_book_id_v1';
+  static const String _keyLastChapter = 'logos_last_chapter_v1';
+  static const String _keyLastVerse = 'logos_last_verse_v1';
 
   static const List<String> defaultCompareCodes = [
     'rv60',
@@ -370,6 +373,10 @@ class StudyService extends ChangeNotifier {
   String _parallelPrimaryCode = 'rv60';
   String _parallelSecondaryCode = 'vbl';
   List<String> _compareSelectedCodes = List<String>.from(defaultCompareCodes);
+  String _lastBookId = 'Gn';
+  int _lastChapter = 1;
+  int _lastVerse = 1;
+  bool _hasSavedReadingPosition = false;
 
   /// Notificador granular específico para el modo de tema (☀️ Pergamino / 🌙 Códice Noche)
   /// Permite a MaterialApp reaccionar exclusivamente a cambios de tema sin reconstruirse
@@ -390,6 +397,10 @@ class StudyService extends ChangeNotifier {
   String get parallelPrimaryCode => _parallelPrimaryCode;
   String get parallelSecondaryCode => _parallelSecondaryCode;
   List<String> get compareSelectedCodes => List.unmodifiable(_compareSelectedCodes);
+  String get lastBookId => _lastBookId;
+  int get lastChapter => _lastChapter;
+  int get lastVerse => _lastVerse;
+  bool get hasSavedReadingPosition => _hasSavedReadingPosition;
 
   /// Retorna true únicamente si la guía interactiva aún no se ha mostrado
   /// para la versión instalada actual (ej. después de actualizar a 1.3.2).
@@ -469,6 +480,17 @@ class StudyService extends ChangeNotifier {
             }
           } catch (_) {}
         }
+        final savedBook = _prefs?.getString(_keyLastBookId);
+        final savedCh = _prefs?.getInt(_keyLastChapter);
+        final savedVs = _prefs?.getInt(_keyLastVerse);
+        if (savedBook != null && BookCatalog.byId(savedBook) != null) {
+          final b = BookCatalog.byId(savedBook)!;
+          _lastBookId = b.id;
+          _lastChapter = (savedCh ?? 1).clamp(1, b.chapters);
+          _lastVerse = (savedVs ?? 1) < 1 ? 1 : (savedVs ?? 1);
+          _hasSavedReadingPosition = true;
+        }
+        _ensureDistinctParallelTranslations();
         final tRaw = _prefs?.getString(_keyThemeMode);
         if (tRaw != null) {
           _themeMode = tRaw == 'dark' ? ThemeMode.dark : ThemeMode.light;
@@ -843,7 +865,26 @@ class StudyService extends ChangeNotifier {
               _compareSelectedCodes = decoded.map((e) => e.toString()).toList();
             }
           } catch (_) {}
+        } else if (k == _keyLastBookId && !_hasSavedReadingPosition && v != null && BookCatalog.byId(v) != null) {
+          _lastBookId = BookCatalog.byId(v)!.id;
+          _hasSavedReadingPosition = true;
+        } else if (k == _keyLastChapter && _prefs?.getInt(_keyLastChapter) == null && v != null) {
+          final parsed = int.tryParse(v);
+          if (parsed != null && parsed >= 1) {
+            final maxCh = BookCatalog.byId(_lastBookId)?.chapters ?? 150;
+            _lastChapter = parsed.clamp(1, maxCh);
+          }
+        } else if (k == _keyLastVerse && _prefs?.getInt(_keyLastVerse) == null && v != null) {
+          final parsed = int.tryParse(v);
+          if (parsed != null && parsed >= 1) {
+            _lastVerse = parsed;
+          }
         }
+      }
+      _ensureDistinctParallelTranslations();
+      final resolvedBook = BookCatalog.byId(_lastBookId);
+      if (resolvedBook != null) {
+        _lastChapter = _lastChapter.clamp(1, resolvedBook.chapters);
       }
     } catch (e) {
       if (kDebugMode) debugPrint('[StudyService] Error cargando ajustes UI: $e');
@@ -976,8 +1017,61 @@ class StudyService extends ChangeNotifier {
     await _saveUiSettingToDb(_keyParallelModeEnabled, value ? 'true' : 'false');
   }
 
+  void _ensureDistinctParallelTranslations() {
+    if (_parallelPrimaryCode == _parallelSecondaryCode) {
+      _parallelSecondaryCode = _parallelPrimaryCode == 'rv60' ? 'vbl' : 'rv60';
+    }
+  }
+
+  /// Guarda la última posición de lectura (Libro, Capítulo y Versículo) para reanudar
+  /// exactamente donde el usuario iba al cerrar y volver a abrir la aplicación.
+  Future<void> saveLastReadingPosition({
+    required String bookId,
+    required int chapter,
+    required int verse,
+  }) async {
+    final book = BookCatalog.byId(bookId);
+    if (book == null) return;
+    final safeCh = chapter.clamp(1, book.chapters);
+    final safeVs = verse < 1 ? 1 : verse;
+
+    if (_hasSavedReadingPosition &&
+        _lastBookId == book.id &&
+        _lastChapter == safeCh &&
+        _lastVerse == safeVs) {
+      return;
+    }
+
+    _lastBookId = book.id;
+    _lastChapter = safeCh;
+    _lastVerse = safeVs;
+    _hasSavedReadingPosition = true;
+
+    try {
+      await _prefs?.setString(_keyLastBookId, book.id);
+      await _prefs?.setInt(_keyLastChapter, safeCh);
+      await _prefs?.setInt(_keyLastVerse, safeVs);
+    } catch (_) {}
+    await _saveUiSettingToDb(_keyLastBookId, book.id);
+    await _saveUiSettingToDb(_keyLastChapter, safeCh.toString());
+    await _saveUiSettingToDb(_keyLastVerse, safeVs.toString());
+  }
+
   Future<void> setParallelPrimaryCode(String code) async {
     if (code.isEmpty || _parallelPrimaryCode == code) return;
+    // Garantizar que nunca quede la misma versión en ambos lados (intercambio inteligente)
+    if (code == _parallelSecondaryCode) {
+      _parallelSecondaryCode = _parallelPrimaryCode;
+      _parallelPrimaryCode = code;
+      notifyListeners();
+      try {
+        await _prefs?.setString(_keyParallelPrimaryCode, _parallelPrimaryCode);
+        await _prefs?.setString(_keyParallelSecondaryCode, _parallelSecondaryCode);
+      } catch (_) {}
+      await _saveUiSettingToDb(_keyParallelPrimaryCode, _parallelPrimaryCode);
+      await _saveUiSettingToDb(_keyParallelSecondaryCode, _parallelSecondaryCode);
+      return;
+    }
     _parallelPrimaryCode = code;
     notifyListeners();
     try {
@@ -988,6 +1082,19 @@ class StudyService extends ChangeNotifier {
 
   Future<void> setParallelSecondaryCode(String code) async {
     if (code.isEmpty || _parallelSecondaryCode == code) return;
+    // Garantizar que nunca quede la misma versión en ambos lados (intercambio inteligente)
+    if (code == _parallelPrimaryCode) {
+      _parallelPrimaryCode = _parallelSecondaryCode;
+      _parallelSecondaryCode = code;
+      notifyListeners();
+      try {
+        await _prefs?.setString(_keyParallelPrimaryCode, _parallelPrimaryCode);
+        await _prefs?.setString(_keyParallelSecondaryCode, _parallelSecondaryCode);
+      } catch (_) {}
+      await _saveUiSettingToDb(_keyParallelPrimaryCode, _parallelPrimaryCode);
+      await _saveUiSettingToDb(_keyParallelSecondaryCode, _parallelSecondaryCode);
+      return;
+    }
     _parallelSecondaryCode = code;
     notifyListeners();
     try {

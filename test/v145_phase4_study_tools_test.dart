@@ -6,8 +6,11 @@ import 'package:berea_interlineal/core/theme.dart';
 import 'package:berea_interlineal/core/tour/tour_steps_factory.dart';
 import 'package:berea_interlineal/data/models.dart';
 import 'package:berea_interlineal/data/study_service.dart';
+import 'package:berea_interlineal/features/authors/author_detail_screen.dart';
 import 'package:berea_interlineal/features/bible/parallel_compare_sheet.dart';
 import 'package:berea_interlineal/features/bible/quick_verse_modal_sheet.dart';
+import 'package:berea_interlineal/features/dictionary/strong_detail_screen.dart';
+import 'package:berea_interlineal/features/summaries/book_summary_sheet.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -303,6 +306,163 @@ void main() {
       );
       expect(crumb.label, equals('Juan 1:1'));
       expect(crumb.bookId, equals('Jn'));
+    });
+
+    test('StudyService impide seleccionar la misma versión en ambos lados e intercambia inteligentemente',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      await StudyService.instance.initialize();
+
+      await StudyService.instance.setParallelPrimaryCode('rv60');
+      await StudyService.instance.setParallelSecondaryCode('vbl');
+      expect(StudyService.instance.parallelPrimaryCode, equals('rv60'));
+      expect(StudyService.instance.parallelSecondaryCode, equals('vbl'));
+
+      // Si intentamos poner 'rv60' también en B, debe intercambiar y mantener dos versiones distintas
+      await StudyService.instance.setParallelSecondaryCode('rv60');
+      expect(StudyService.instance.parallelSecondaryCode, equals('rv60'));
+      expect(StudyService.instance.parallelPrimaryCode, equals('vbl'));
+      expect(
+        StudyService.instance.parallelPrimaryCode,
+        isNot(equals(StudyService.instance.parallelSecondaryCode)),
+      );
+
+      // Restaurar valores predeterminados
+      await StudyService.instance.setParallelPrimaryCode('rv60');
+      await StudyService.instance.setParallelSecondaryCode('vbl');
+    });
+
+    test('StudyService guarda y recuerda la última posición de lectura (Libro, Capítulo y Versículo)',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      await StudyService.instance.initialize();
+
+      await StudyService.instance.saveLastReadingPosition(
+        bookId: 'Ro',
+        chapter: 8,
+        verse: 28,
+      );
+      expect(StudyService.instance.hasSavedReadingPosition, isTrue);
+      expect(StudyService.instance.lastBookId, equals('Ro'));
+      expect(StudyService.instance.lastChapter, equals(8));
+      expect(StudyService.instance.lastVerse, equals(28));
+
+      // Restaurar posición por defecto para no afectar otras pruebas
+      await StudyService.instance.saveLastReadingPosition(
+        bookId: 'Gn',
+        chapter: 1,
+        verse: 1,
+      );
+    });
+
+    testWidgets('TranslationPickerSheet bloquea la versión activa en el otro lado',
+        (tester) async {
+      String? picked;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    picked = await TranslationPickerSheet.show(
+                      context,
+                      title: 'Versión Paralela (B)',
+                      selectedCode: 'vbl',
+                      disabledCode: 'rv60',
+                      disabledLabel: 'Activa en A',
+                      isNewTestament: false,
+                      catalog: BibleTranslation.defaultCatalog,
+                    );
+                  },
+                  child: const Text('Abrir B'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Abrir B'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Activa en A'), findsOneWidget);
+
+      // Tocar Reina-Valera 1960 (deshabilitada) NO debe cerrar ni devolver 'rv60'
+      await tester.tap(find.text('Reina-Valera 1960'));
+      await tester.pumpAndSettle();
+      expect(picked, isNull);
+      expect(find.text('Versión Paralela (B)'), findsOneWidget);
+
+      // Tocar una versión distinta visible (Biblia del Oso 1569) sí debe seleccionarla
+      await tester.tap(find.text('Biblia del Oso (1569)'));
+      await tester.pumpAndSettle();
+      expect(picked, equals('ssee1569'));
+    });
+
+    test('Formateadores de copiado incluyen referencias completas para resúmenes, biografías y Strong',
+        () {
+      const summary = BookSummary(
+        bookId: 45,
+        bookCode: 'Ro',
+        bookName: 'Romanos',
+        testament: 'NT',
+        category: 'Epístolas Paulinas',
+        authorId: 32,
+        authorName: 'Pablo',
+        recipients: 'Iglesia en Roma',
+        dateWritten: 'c. 57 d.C.',
+        historicalContext: 'Escrita desde Corinto.',
+        keyThemes: 'Justificación por la fe.',
+        keyVerseRef: 'Romanos 1:16-17',
+        practicalApplication: 'Vivir por fe.',
+      );
+      final sumText = BookSummarySheet.formatSummaryForCopy(summary);
+      expect(sumText, contains('Romanos'));
+      expect(sumText, contains('Romanos 1:16-17'));
+      expect(sumText, contains('Berea Interlineal'));
+
+      const author = BiblicalAuthor(
+        authorId: 32,
+        nameEs: 'Pablo',
+        nameOriginal: 'Παῦλος',
+        strongCode: 'G3972',
+        era: 'Siglo I d.C.',
+        occupation: 'Apóstol',
+        callingVerse: 'Hechos 9:1-16',
+        biography: 'Saulo de Tarso transformado camino a Damasco.',
+      );
+      final authText = AuthorDetailScreen.formatAuthorForCopy(author, const [summary]);
+      expect(authText, contains('Pablo'));
+      expect(authText, contains('G3972'));
+      expect(authText, contains('Hechos 9:1-16'));
+      expect(authText, contains('Romanos'));
+
+      const entry = StrongEntry(
+        language: 'greek',
+        code: 3056,
+        lemma: 'λόγος',
+        pronunciation: 'lógos',
+        derivation: 'de G3004',
+        definition: 'palabra, expresión, razón divina',
+        rvDefinition: 'palabra, verbo, discurso',
+        stepbible: 'Palabra hablada o el Verbo eterno.',
+      );
+      const occ = [
+        Occurrence(
+          language: 'greek',
+          strongCode: 3056,
+          bookId: 'Jn',
+          verses: 36,
+          occurrences: 40,
+        ),
+      ];
+      final strongText = StrongDetailScreen.formatStrongEntryForCopy(entry, occ);
+      expect(strongText, contains('#G3056'));
+      expect(strongText, contains('λόγος'));
+      expect(strongText, contains('Juan (40)'));
+      expect(strongText, contains('Berea Interlineal'));
     });
   });
 }
