@@ -326,24 +326,24 @@ void main() {
     final guidePos = tester.getCenter(find.text('Ver guía de uso'));
     expect(guidePos.dy, greaterThan(welcomePos.dy));
 
-    // Iniciar manualmente la guía visual interactiva integral v1.4.0 (8 pasos)
+    // Iniciar manualmente la guía visual interactiva integral v1.4.5 (8 pasos)
     await tester.tap(find.text('Ver guía de uso'));
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(InteractiveTourOverlay), findsOneWidget);
-    expect(find.text('1 / 9'), findsOneWidget);
-    expect(find.text('Lector Bíblico Interlineal Continuo'), findsOneWidget);
+    expect(find.text('1 / 8'), findsOneWidget);
+    expect(find.text('Vista Paralela de 9 Traducciones Offline'), findsOneWidget);
 
     // Avanzar al paso 2 y paso 3
     await tester.tap(find.text('Siguiente'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('2 / 9'), findsOneWidget);
-    expect(find.text('Nuevo Menú Lateral: Persiana de Estudio (☰)'), findsOneWidget);
+    expect(find.text('2 / 8'), findsOneWidget);
+    expect(find.text('Referencias Cruzadas (TSK) y Comparar'), findsOneWidget);
 
     await tester.tap(find.text('Siguiente'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('3 / 9'), findsOneWidget);
-    expect(find.text('Alternador de Modo Claro y Oscuro (☀️/🌙)'), findsOneWidget);
+    expect(find.text('3 / 8'), findsOneWidget);
+    expect(find.text('Menú Persiana de Estudio (☰)'), findsOneWidget);
 
     // Cerrar guía con "Omitir" y drenar temporizadores pendientes
     await tester.tap(find.text('Omitir'));

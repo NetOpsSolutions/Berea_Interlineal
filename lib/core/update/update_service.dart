@@ -25,8 +25,8 @@ class UpdateService extends ChangeNotifier {
 
   static const String githubOwner = 'NetOpsSolutions';
   static const String githubRepo = 'Berea_Interlineal';
-  static const String fallbackVersion = '1.4.0';
-  static const int fallbackBuildNumber = 8;
+  static const String fallbackVersion = '1.4.5';
+  static const int fallbackBuildNumber = 11;
 
   /// Token opcional de GitHub para repositorios privados o rate limits ampliados.
   /// Se puede suministrar por variable de compilación (--dart-define=GITHUB_TOKEN=...)
@@ -716,59 +716,51 @@ class UpdateService extends ChangeNotifier {
 
     final assets = [
       const ReleaseApkAsset(
-        fileName: 'berea_interlineal_1.4.0_arm64-v8a.apk',
-        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.0/berea_interlineal_1.4.0_arm64-v8a.apk',
-        sizeBytes: 42467328, // ~40.5 MB
+        fileName: 'berea_interlineal_1.4.5_arm64-v8a.apk',
+        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.5/berea_interlineal_1.4.5_arm64-v8a.apk',
+        sizeBytes: 60817408, // ~58.0 MB
         abi: 'arm64-v8a',
       ),
       const ReleaseApkAsset(
-        fileName: 'berea_interlineal_1.4.0_armeabi-v7a.apk',
-        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.0/berea_interlineal_1.4.0_armeabi-v7a.apk',
-        sizeBytes: 39845888, // ~38.0 MB
+        fileName: 'berea_interlineal_1.4.5_armeabi-v7a.apk',
+        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.5/berea_interlineal_1.4.5_armeabi-v7a.apk',
+        sizeBytes: 58720256, // ~56.0 MB
         abi: 'armeabi-v7a',
       ),
       const ReleaseApkAsset(
-        fileName: 'berea_interlineal_1.4.0_x86_64.apk',
-        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.0/berea_interlineal_1.4.0_x86_64.apk',
-        sizeBytes: 46137344, // ~44.0 MB
+        fileName: 'berea_interlineal_1.4.5_x86_64.apk',
+        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.5/berea_interlineal_1.4.5_x86_64.apk',
+        sizeBytes: 63963136, // ~61.0 MB
         abi: 'x86_64',
       ),
       const ReleaseApkAsset(
-        fileName: 'berea_interlineal_1.4.0_universal.apk',
-        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.0/berea_interlineal_1.4.0_universal.apk',
-        sizeBytes: 78643200, // ~75.0 MB
+        fileName: 'berea_interlineal_1.4.5_universal.apk',
+        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.5/berea_interlineal_1.4.5_universal.apk',
+        sizeBytes: 85983232, // ~82.0 MB
         abi: 'universal',
       ),
     ];
 
     const ipa = ReleaseIpaAsset(
-      fileName: 'Berea_Interlineal_1.4.0.ipa',
-      downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.0/Berea_Interlineal_1.4.0.ipa',
-      sizeBytes: 38240000, // ~36.5 MB
+      fileName: 'Berea_Interlineal_1.4.5.ipa',
+      downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.5/Berea_Interlineal_1.4.5.ipa',
+      sizeBytes: 56000000, // ~53.4 MB
     );
 
     final release = AppReleaseInfo(
-      tagName: 'v1.4.0',
-      version: '1.4.0',
-      title: 'Berea Interlineal v1.4.0 - Edición Estudio Enciclopédico y Persiana',
+      tagName: 'v1.4.5',
+      version: '1.4.5',
+      title: 'Berea Interlineal v1.4.5 - Edición Exegética Avanzada (Fase 4)',
       releaseNotes: '''
-## 🚀 Novedades de la Versión 1.3.2
+## 🔍 Novedades de la Versión 1.4.5 (Fase 4)
 
-### 📖 Experiencia de Lectura por Capítulo Completo (Fase 3)
-- **Scroll vertical continuo** de capítulos completos con expansión interlineal al instante al tocar cualquier versículo.
-- **Gestos laterales (Swipe)** para avanzar o retroceder entre capítulos con fluidez.
-- **Tipografías Académicas SIL OFL**: Soporte nativo de **Ezra SIL** y **Frank Ruhl Libre** para Hebreo (con nikud y cantilaciones) y **Cardo** / **Gentium Plus** para Griego politónico.
-- **Resaltadores Teológicos**: Selección de texto y marcado visual en 5 categorías teológicas persistentes en SQLite.
+### 🔗 Referencias Cruzadas TSK (~344.000 Vínculos Offline)
+- Integración completa del *Treasury of Scripture Knowledge (TSK)* ordenada por relevancia teológica.
+- Filtros rápidos (Todas, Más relevantes, AT, NT, AT ↔ NT) y lectura en `QuickVerseModalSheet` con rangos y navegación encadenada sin perder tu posición.
 
-### 📱 Distribución para iPhone & iPad (iOS)
-- Soporte oficial de empaquetado `.ipa` mediante GitHub Actions macOS.
-- Compatible con **iOS 15.0 o superior** (iPhone 6s hasta iPhone 16 Pro Max e iPads).
-- Instalación libre vía AltStore, Sideloadly y TrollStore.
-
-### 🔔 Centro de Notificaciones Android y Contraste OTA
-- Notificaciones nativas en Android cuando existe una nueva versión disponible (**${targetArch.readableName}**).
-- Al pulsar la notificación, se despliega la consulta de confirmación junto con las notas de la versión antes de iniciar la descarga.
-- Corrección de contraste visual WCAG AAA en avisos emergentes para temas claro y oscuro.
+### ⚖️ Vistas Paralelas y Comparador Multi-Versión (9 Capas Offline)
+- Contrasta **RV1960**, **Literal Interlineal**, **Original Hebreo/Griego**, **Biblia del Oso (1569)**, **RV1602 (del Cántaro)**, **RV1909**, **VBL**, **Septuaginta LXX (AT)** y **KJV**.
+- Layout responsivo automático: vista sincronizada apilada en móvil vertical y **Split-Screen de 2 columnas** en horizontal/tablet (**${targetArch.readableName}**).
 ''',
       publishedAt: DateTime.now(),
       htmlUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/latest',

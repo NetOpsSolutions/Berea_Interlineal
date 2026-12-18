@@ -5,14 +5,33 @@ import '../../data/database_service.dart';
 import '../../data/models.dart';
 import '../../data/study_service.dart';
 import '../dictionary/strong_detail_screen.dart';
+import 'cross_references_sheet.dart';
 
-/// Ventana emergente tipo modal para lectura interlineal rápida de un versículo
-/// sin necesidad de abandonar la pantalla actual (biografía de autor o resumen de libro).
+/// Elemento del historial de navegación encadenada entre referencias cruzadas
+class QuickVerseCrumb {
+  final String bookId;
+  final int chapter;
+  final int verse;
+  final String label;
+
+  const QuickVerseCrumb({
+    required this.bookId,
+    required this.chapter,
+    required this.verse,
+    required this.label,
+  });
+}
+
+/// Ventana emergente tipo modal para lectura interlineal rápida de un versículo o rango
+/// sin necesidad de abandonar la pantalla actual (lector bíblico, referencias cruzadas,
+/// biografía de autor o resumen de libro).
 class QuickVerseModalSheet extends StatefulWidget {
   final String bookId;
   final int chapter;
   final int verse;
+  final int? endVerse;
   final String? rawRef;
+  final List<QuickVerseCrumb> breadcrumbs;
   final void Function(String bookId, int chapter, int verse)? onOpenFullReader;
 
   const QuickVerseModalSheet({
@@ -20,7 +39,9 @@ class QuickVerseModalSheet extends StatefulWidget {
     required this.bookId,
     required this.chapter,
     required this.verse,
+    this.endVerse,
     this.rawRef,
+    this.breadcrumbs = const [],
     this.onOpenFullReader,
   });
 
@@ -29,7 +50,9 @@ class QuickVerseModalSheet extends StatefulWidget {
     required String bookId,
     required int chapter,
     required int verse,
+    int? endVerse,
     String? rawRef,
+    List<QuickVerseCrumb> breadcrumbs = const [],
     void Function(String bookId, int chapter, int verse)? onOpenFullReader,
   }) {
     return showModalBottomSheet(
@@ -40,7 +63,9 @@ class QuickVerseModalSheet extends StatefulWidget {
         bookId: bookId,
         chapter: chapter,
         verse: verse,
+        endVerse: endVerse,
         rawRef: rawRef,
+        breadcrumbs: breadcrumbs,
         onOpenFullReader: onOpenFullReader,
       ),
     );
@@ -51,26 +76,71 @@ class QuickVerseModalSheet extends StatefulWidget {
 }
 
 class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
-  Verse? _verse;
+  List<Verse> _verses = const [];
+  int _selectedVerseIdx = 0;
+  int _crossRefCount = 0;
   bool _loading = true;
+
+  Verse? get _activeVerse =>
+      (_verses.isNotEmpty && _selectedVerseIdx < _verses.length)
+          ? _verses[_selectedVerseIdx]
+          : null;
+
+  bool get _isRange =>
+      widget.endVerse != null && widget.endVerse! > widget.verse;
 
   @override
   void initState() {
     super.initState();
-    _loadVerse();
+    _loadVerses();
   }
 
-  Future<void> _loadVerse() async {
-    final v = await DatabaseService.instance.getVerse(
-      widget.bookId,
-      widget.chapter,
-      widget.verse,
-    );
+  Future<void> _loadVerses() async {
+    List<Verse> loaded;
+    if (_isRange) {
+      loaded = await DatabaseService.instance.getVerseRange(
+        widget.bookId,
+        widget.chapter,
+        widget.verse,
+        widget.endVerse!,
+      );
+    } else {
+      final v = await DatabaseService.instance.getVerse(
+        widget.bookId,
+        widget.chapter,
+        widget.verse,
+      );
+      loaded = v != null ? [v] : const [];
+    }
+
+    int xrefCount = 0;
+    if (loaded.isNotEmpty) {
+      final xrefs = await DatabaseService.instance.getCrossReferencesForVerse(
+        loaded.first.id,
+        limit: 60,
+      );
+      xrefCount = xrefs.length;
+    }
+
     if (mounted) {
       setState(() {
-        _verse = v;
+        _verses = loaded;
+        _selectedVerseIdx = 0;
+        _crossRefCount = xrefCount;
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _selectVerseInRange(int index) async {
+    if (index < 0 || index >= _verses.length || index == _selectedVerseIdx) return;
+    setState(() => _selectedVerseIdx = index);
+    final xrefs = await DatabaseService.instance.getCrossReferencesForVerse(
+      _verses[index].id,
+      limit: 60,
+    );
+    if (mounted) {
+      setState(() => _crossRefCount = xrefs.length);
     }
   }
 
@@ -83,6 +153,34 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
         ),
       ),
     );
+  }
+
+  void _openChainedCrossReferences() {
+    final v = _activeVerse;
+    if (v == null) return;
+    final bookName = BookCatalog.nameById(v.bookId);
+    final nextTrail = <QuickVerseCrumb>[
+      ...widget.breadcrumbs,
+      QuickVerseCrumb(
+        bookId: v.bookId,
+        chapter: v.chapter,
+        verse: v.verse,
+        label: '$bookName ${v.chapter}:${v.verse}',
+      ),
+    ];
+    CrossReferencesSheet.show(
+      context,
+      fromVerseId: v.id,
+      fromBookId: v.bookId,
+      fromChapter: v.chapter,
+      fromVerse: v.verse,
+      breadcrumbs: nextTrail,
+      onOpenFullReader: widget.onOpenFullReader,
+    );
+  }
+
+  void _returnToOriginalReading() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   void _openInBible() {
@@ -101,15 +199,21 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
     final accentGold = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
     final titleColor = isDark ? const Color(0xFFFDFBF7) : const Color(0xFF261D17);
     final bodyColor = isDark ? const Color(0xFFE5DDD0) : const Color(0xFF3D3025);
+    final mutedColor = isDark ? const Color(0xFFA89F91) : const Color(0xFF6B5A4B);
 
     final bookName = BookCatalog.nameById(widget.bookId);
     final book = BookCatalog.byId(widget.bookId);
     final isHebrew = book?.testament == 1;
+    final computedTitle = _isRange
+        ? '$bookName ${widget.chapter}:${widget.verse}-${widget.endVerse}'
+        : '$bookName ${widget.chapter}:${widget.verse}';
+    final displayTitle = widget.rawRef ?? computedTitle;
+    final activeVerse = _activeVerse;
 
     return DraggableScrollableSheet(
-      initialChildSize: 0.70,
-      minChildSize: 0.40,
-      maxChildSize: 0.92,
+      initialChildSize: 0.74,
+      minChildSize: 0.42,
+      maxChildSize: 0.94,
       builder: (context, scrollController) {
         return Container(
           decoration: BoxDecoration(
@@ -139,6 +243,50 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
                 ),
               ),
 
+              // Breadcrumb de navegación encadenada (si viene de referencias cruzadas)
+              if (widget.breadcrumbs.isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: borderColor, width: 0.8),
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        Icon(Icons.route_rounded, size: 14, color: accentGold),
+                        const SizedBox(width: 6),
+                        for (int i = 0; i < widget.breadcrumbs.length; i++) ...[
+                          Text(
+                            widget.breadcrumbs[i].label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: mutedColor,
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Icon(Icons.chevron_right_rounded, size: 14, color: accentGold),
+                          ),
+                        ],
+                        Text(
+                          displayTitle,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: accentGold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
               // Cabecera: Título del versículo y acciones
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 4, 12, 10),
@@ -159,14 +307,17 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.rawRef ?? '$bookName ${widget.chapter}:${widget.verse}',
+                            displayTitle,
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w900,
                               color: titleColor,
                             ),
                           ),
-                          Row(
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 isHebrew
@@ -178,7 +329,6 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
                                   color: accentGold,
                                 ),
                               ),
-                              const SizedBox(width: 6),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                                 decoration: BoxDecoration(
@@ -186,7 +336,9 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
-                                  'Vista Rápida',
+                                  _verses.length > 1
+                                      ? 'Rango (${_verses.length} vv.)'
+                                      : 'Vista Rápida',
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
@@ -214,12 +366,12 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
-                    : _verse == null
+                    : activeVerse == null
                         ? Center(
                             child: Padding(
                               padding: const EdgeInsets.all(24),
                               child: Text(
-                                'No se pudo cargar el versículo en este momento.',
+                                'No se pudo cargar el pasaje en este momento.',
                                 style: TextStyle(color: bodyColor),
                               ),
                             ),
@@ -228,46 +380,129 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
                             controller: scrollController,
                             padding: const EdgeInsets.all(16),
                             children: [
-                              // Traducción en español (Reina-Valera)
-                              if (_verse!.translation.isNotEmpty) ...[
-                                Container(
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: cardBg,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: borderColor, width: 0.9),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Icon(Icons.format_quote_rounded, size: 16, color: accentGold),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            'Traducción en Español (RVR1960)',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                              color: accentGold,
+                              // Traducción en español (Reina-Valera 1960) del versículo o rango
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: cardBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: borderColor, width: 0.9),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(Icons.format_quote_rounded, size: 16, color: accentGold),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Traducción en Español (RVR1960)',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: accentGold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    ..._verses.asMap().entries.map((entry) {
+                                      final idx = entry.key;
+                                      final v = entry.value;
+                                      final isSel = idx == _selectedVerseIdx;
+                                      return InkWell(
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: _verses.length > 1
+                                            ? () => _selectVerseInRange(idx)
+                                            : null,
+                                        child: Container(
+                                          margin: EdgeInsets.only(
+                                            bottom: idx < _verses.length - 1 ? 8 : 0,
+                                          ),
+                                          padding: _verses.length > 1
+                                              ? const EdgeInsets.symmetric(
+                                                  horizontal: 8,
+                                                  vertical: 6,
+                                                )
+                                              : EdgeInsets.zero,
+                                          decoration: _verses.length > 1
+                                              ? BoxDecoration(
+                                                  color: isSel
+                                                      ? accentGold.withValues(alpha: 0.14)
+                                                      : Colors.transparent,
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  border: Border.all(
+                                                    color: isSel
+                                                        ? accentGold.withValues(alpha: 0.5)
+                                                        : Colors.transparent,
+                                                  ),
+                                                )
+                                              : null,
+                                          child: Text.rich(
+                                            TextSpan(
+                                              children: [
+                                                if (_verses.length > 1)
+                                                  TextSpan(
+                                                    text: '${v.verse} ',
+                                                    style: TextStyle(
+                                                      fontSize: 12.5,
+                                                      fontWeight: FontWeight.w900,
+                                                      color: accentGold,
+                                                    ),
+                                                  ),
+                                                TextSpan(
+                                                  text: v.translation,
+                                                  style: TextStyle(
+                                                    fontSize: 14.5 *
+                                                        StudyService.instance.readingFontScale,
+                                                    height: 1.48,
+                                                    fontStyle: FontStyle.italic,
+                                                    color: titleColor,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 8),
+                                        ),
+                                      );
+                                    }),
+                                    if (_verses.length > 1) ...[
+                                      const SizedBox(height: 6),
                                       Text(
-                                        _verse!.translation,
+                                        'Toca cualquier versículo del rango para ver su interlineal y referencias.',
                                         style: TextStyle(
-                                          fontSize: 14.5,
-                                          height: 1.45,
-                                          fontStyle: FontStyle.italic,
-                                          color: titleColor,
+                                          fontSize: 11,
+                                          color: mutedColor,
                                         ),
                                       ),
                                     ],
-                                  ),
+                                  ],
                                 ),
-                                const SizedBox(height: 16),
+                              ),
+                              const SizedBox(height: 12),
+
+                              // Botón de referencias cruzadas encadenadas
+                              if (_crossRefCount > 0) ...[
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: accentGold,
+                                    side: BorderSide(color: accentGold.withValues(alpha: 0.55)),
+                                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.link_rounded, size: 18),
+                                  label: Text(
+                                    'Ver referencias de $bookName ${activeVerse.chapter}:${activeVerse.verse} ($_crossRefCount)',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  onPressed: _openChainedCrossReferences,
+                                ),
+                                const SizedBox(height: 14),
                               ],
 
                               // Título de la sección interlineal
@@ -275,13 +510,17 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
                                 children: [
                                   Icon(Icons.translate_rounded, size: 16, color: accentGold),
                                   const SizedBox(width: 8),
-                                  Text(
-                                    'PALABRAS INTERLINEALES Y CONCORDANCIA',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.5,
-                                      color: accentGold,
+                                  Expanded(
+                                    child: Text(
+                                      _verses.length > 1
+                                          ? 'INTERLINEAL DE ${bookName.toUpperCase()} ${activeVerse.chapter}:${activeVerse.verse}'
+                                          : 'PALABRAS INTERLINEALES Y CONCORDANCIA',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.5,
+                                        color: accentGold,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -294,14 +533,17 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
                                 child: Wrap(
                                   spacing: 8,
                                   runSpacing: 10,
-                                  children: _verse!.words.map((w) {
+                                  children: activeVerse.words.map((w) {
                                     final strongCode = w.strongCode;
                                     final lang = w.language;
 
                                     return Directionality(
                                       textDirection: TextDirection.ltr,
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 8,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: cardBg,
                                           borderRadius: BorderRadius.circular(10),
@@ -311,9 +553,9 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
                                           mainAxisSize: MainAxisSize.min,
                                           crossAxisAlignment: CrossAxisAlignment.center,
                                           children: [
-                                            // Texto original (hebreo/griego)
                                             Directionality(
-                                              textDirection: isHebrew ? TextDirection.rtl : TextDirection.ltr,
+                                              textDirection:
+                                                  isHebrew ? TextDirection.rtl : TextDirection.ltr,
                                               child: Text(
                                                 w.surface,
                                                 style: StudyService.instance.originalScriptStyle(
@@ -388,11 +630,30 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
 
               const Divider(height: 1),
 
-              // Botonera inferior: Abrir en Lector Completo / Cerrar
+              // Botonera inferior: Volver a mi lectura (si encadenado) + Abrir en Biblia Interlineal
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 child: Row(
                   children: [
+                    if (widget.breadcrumbs.isNotEmpty) ...[
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: titleColor,
+                          side: BorderSide(color: borderColor, width: 1.2),
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.undo_rounded, size: 18),
+                        label: const Text(
+                          'Volver',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        ),
+                        onPressed: _returnToOriginalReading,
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(

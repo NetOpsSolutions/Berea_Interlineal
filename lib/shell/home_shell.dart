@@ -53,6 +53,8 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   final GlobalKey _tourDictionaryFirstItemKey = GlobalKey(debugLabel: 'tourDictionaryFirstItem');
   final GlobalKey _tourSimilaritiesKey = GlobalKey(debugLabel: 'tourSimilarities');
   final GlobalKey _tourDerivedFamilyKey = GlobalKey(debugLabel: 'tourDerivedFamily');
+  final GlobalKey _tourParallelButtonKey = GlobalKey(debugLabel: 'tourParallelButton');
+  final GlobalKey _tourCrossRefChipKey = GlobalKey(debugLabel: 'tourCrossRefChip');
 
   Timer? _updateTimer;
   Timer? _periodicUpdateTimer;
@@ -276,6 +278,8 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       tourDictionaryFirstItemKey: _tourDictionaryFirstItemKey,
       tourSimilaritiesKey: _tourSimilaritiesKey,
       tourDerivedFamilyKey: _tourDerivedFamilyKey,
+      tourParallelButtonKey: _tourParallelButtonKey,
+      tourCrossRefChipKey: _tourCrossRefChipKey,
       onPrepareBibleStep: () async {
         await _bibleKey.currentState?.prepareForInteractiveTourStep1();
       },
@@ -312,6 +316,8 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         tourChapterModeButtonKey: _tourChapterModeKey,
         tourTypographyButtonKey: _tourTypographyKey,
         tourTheologicalPaletteKey: _tourTheologicalPaletteKey,
+        tourParallelButtonKey: _tourParallelButtonKey,
+        tourCrossRefChipKey: _tourCrossRefChipKey,
       ),
       DictionaryScreen(
         initialLanguage: 'greek',

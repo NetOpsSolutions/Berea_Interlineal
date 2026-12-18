@@ -318,6 +318,22 @@ class StudyService extends ChangeNotifier {
   static const String _keyGreekFont = 'logos_greek_font_v1';
   static const String _keyFontScale = 'logos_font_scale_v1';
   static const String _keyLastSeenTourVersion = 'logos_last_seen_tour_version_v1';
+  static const String _keyParallelModeEnabled = 'parallel_mode_enabled';
+  static const String _keyParallelPrimaryCode = 'parallel_primary_code';
+  static const String _keyParallelSecondaryCode = 'parallel_secondary_code';
+  static const String _keyCompareSelectedCodes = 'compare_selected_codes';
+
+  static const List<String> defaultCompareCodes = [
+    'rv60',
+    'ssee1569',
+    'rv1602',
+    'rv1909',
+    'vbl',
+    'literal',
+    'original',
+    'lxx',
+    'kjv',
+  ];
 
   // ── Claves legacy (solo para migración; se borran tras importar) ───────────
   static const String _legacyKeyBookmarks = 'logos_bookmarks_v1';
@@ -350,6 +366,10 @@ class StudyService extends ChangeNotifier {
   double _readingFontScale = 1.0;
   ThemeMode _themeMode = ThemeMode.light;
   String _lastSeenTourVersion = '';
+  bool _parallelModeEnabled = false;
+  String _parallelPrimaryCode = 'rv60';
+  String _parallelSecondaryCode = 'vbl';
+  List<String> _compareSelectedCodes = List<String>.from(defaultCompareCodes);
 
   /// Notificador granular específico para el modo de tema (☀️ Pergamino / 🌙 Códice Noche)
   /// Permite a MaterialApp reaccionar exclusivamente a cambios de tema sin reconstruirse
@@ -366,6 +386,10 @@ class StudyService extends ChangeNotifier {
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
   String get lastSeenTourVersion => _lastSeenTourVersion;
+  bool get parallelModeEnabled => _parallelModeEnabled;
+  String get parallelPrimaryCode => _parallelPrimaryCode;
+  String get parallelSecondaryCode => _parallelSecondaryCode;
+  List<String> get compareSelectedCodes => List.unmodifiable(_compareSelectedCodes);
 
   /// Retorna true únicamente si la guía interactiva aún no se ha mostrado
   /// para la versión instalada actual (ej. después de actualizar a 1.3.2).
@@ -433,6 +457,18 @@ class StudyService extends ChangeNotifier {
         _greekFontFamily = _prefs?.getString(_keyGreekFont) ?? _greekFontFamily;
         _readingFontScale = (_prefs?.getDouble(_keyFontScale) ?? _readingFontScale).clamp(0.85, 1.45);
         _lastSeenTourVersion = _prefs?.getString(_keyLastSeenTourVersion) ?? _lastSeenTourVersion;
+        _parallelModeEnabled = _prefs?.getBool(_keyParallelModeEnabled) ?? _parallelModeEnabled;
+        _parallelPrimaryCode = _prefs?.getString(_keyParallelPrimaryCode) ?? _parallelPrimaryCode;
+        _parallelSecondaryCode = _prefs?.getString(_keyParallelSecondaryCode) ?? _parallelSecondaryCode;
+        final rawCompare = _prefs?.getString(_keyCompareSelectedCodes);
+        if (rawCompare != null && rawCompare.isNotEmpty) {
+          try {
+            final decoded = jsonDecode(rawCompare);
+            if (decoded is List && decoded.isNotEmpty) {
+              _compareSelectedCodes = decoded.map((e) => e.toString()).toList();
+            }
+          } catch (_) {}
+        }
         final tRaw = _prefs?.getString(_keyThemeMode);
         if (tRaw != null) {
           _themeMode = tRaw == 'dark' ? ThemeMode.dark : ThemeMode.light;
@@ -794,6 +830,19 @@ class StudyService extends ChangeNotifier {
           if (_lastSeenTourVersion.isEmpty) {
             _lastSeenTourVersion = v;
           }
+        } else if (k == _keyParallelModeEnabled && _prefs?.getBool(_keyParallelModeEnabled) == null && v != null) {
+          _parallelModeEnabled = v == 'true';
+        } else if (k == _keyParallelPrimaryCode && _prefs?.getString(_keyParallelPrimaryCode) == null && v != null && v.isNotEmpty) {
+          _parallelPrimaryCode = v;
+        } else if (k == _keyParallelSecondaryCode && _prefs?.getString(_keyParallelSecondaryCode) == null && v != null && v.isNotEmpty) {
+          _parallelSecondaryCode = v;
+        } else if (k == _keyCompareSelectedCodes && _prefs?.getString(_keyCompareSelectedCodes) == null && v != null && v.isNotEmpty) {
+          try {
+            final decoded = jsonDecode(v);
+            if (decoded is List && decoded.isNotEmpty) {
+              _compareSelectedCodes = decoded.map((e) => e.toString()).toList();
+            }
+          } catch (_) {}
         }
       }
     } catch (e) {
@@ -911,6 +960,82 @@ class StudyService extends ChangeNotifier {
       await _prefs?.setString(_keyLastSeenTourVersion, clean);
     } catch (_) {}
     await _saveUiSettingToDb(_keyLastSeenTourVersion, clean);
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Preferencias de Vista Paralela y Comparativa (Fase 4 — v1.4.5)
+  // ─────────────────────────────────────────────────────────────────────────
+
+  Future<void> setParallelModeEnabled(bool value) async {
+    if (_parallelModeEnabled == value) return;
+    _parallelModeEnabled = value;
+    notifyListeners();
+    try {
+      await _prefs?.setBool(_keyParallelModeEnabled, value);
+    } catch (_) {}
+    await _saveUiSettingToDb(_keyParallelModeEnabled, value ? 'true' : 'false');
+  }
+
+  Future<void> setParallelPrimaryCode(String code) async {
+    if (code.isEmpty || _parallelPrimaryCode == code) return;
+    _parallelPrimaryCode = code;
+    notifyListeners();
+    try {
+      await _prefs?.setString(_keyParallelPrimaryCode, code);
+    } catch (_) {}
+    await _saveUiSettingToDb(_keyParallelPrimaryCode, code);
+  }
+
+  Future<void> setParallelSecondaryCode(String code) async {
+    if (code.isEmpty || _parallelSecondaryCode == code) return;
+    _parallelSecondaryCode = code;
+    notifyListeners();
+    try {
+      await _prefs?.setString(_keyParallelSecondaryCode, code);
+    } catch (_) {}
+    await _saveUiSettingToDb(_keyParallelSecondaryCode, code);
+  }
+
+  Future<void> swapParallelTranslations() async {
+    final prevPrimary = _parallelPrimaryCode;
+    _parallelPrimaryCode = _parallelSecondaryCode;
+    _parallelSecondaryCode = prevPrimary;
+    notifyListeners();
+    try {
+      await _prefs?.setString(_keyParallelPrimaryCode, _parallelPrimaryCode);
+      await _prefs?.setString(_keyParallelSecondaryCode, _parallelSecondaryCode);
+    } catch (_) {}
+    await _saveUiSettingToDb(_keyParallelPrimaryCode, _parallelPrimaryCode);
+    await _saveUiSettingToDb(_keyParallelSecondaryCode, _parallelSecondaryCode);
+  }
+
+  Future<void> setCompareSelectedCodes(List<String> codes) async {
+    final clean = codes.where((c) => c.trim().isNotEmpty).toSet().toList();
+    if (clean.isEmpty) return;
+    _compareSelectedCodes = clean;
+    notifyListeners();
+    final encoded = jsonEncode(clean);
+    try {
+      await _prefs?.setString(_keyCompareSelectedCodes, encoded);
+    } catch (_) {}
+    await _saveUiSettingToDb(_keyCompareSelectedCodes, encoded);
+  }
+
+  Future<void> toggleCompareTranslationCode(String code) async {
+    final next = List<String>.from(_compareSelectedCodes);
+    if (next.contains(code)) {
+      if (next.length <= 1) return; // Mantener al menos 1 traducción activa
+      next.remove(code);
+    } else {
+      // Insertar respetando el orden del catálogo predeterminado
+      next.add(code);
+      next.sort((a, b) {
+        final ia = defaultCompareCodes.indexOf(a);
+        final ib = defaultCompareCodes.indexOf(b);
+        return (ia < 0 ? 99 : ia).compareTo(ib < 0 ? 99 : ib);
+      });
+    }
+    await setCompareSelectedCodes(next);
   }
 
   // ─────────────────────────────────────────────────────────────────────────

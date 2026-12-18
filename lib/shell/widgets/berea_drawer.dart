@@ -158,7 +158,7 @@ class BereaDrawer extends StatelessWidget {
               context,
               icon: Icons.explore_rounded,
               iconColor: isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
-              title: 'Guía de Uso v1.4.0',
+              title: 'Guía de Uso v1.4.5',
               subtitle: 'Recorrido interactivo guiado por la aplicación',
               onTap: () {
                 Navigator.of(context).pop();
@@ -223,7 +223,7 @@ class BereaDrawer extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Versión 1.4.0 • Edición Estudio',
+                      'Versión 1.4.5 • Edición Exegética',
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark

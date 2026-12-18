@@ -5,7 +5,9 @@ import '../../core/tour/tour_steps_factory.dart';
 import '../../core/update/update_dialog.dart';
 import '../../core/update/update_model.dart';
 import '../../core/update/update_service.dart';
+import '../../data/models.dart';
 import '../../data/study_service.dart';
+import '../bible/parallel_compare_sheet.dart';
 import '../splash/splash_screen.dart';
 import '../study/study_screen.dart';
 
@@ -134,6 +136,92 @@ class SettingsScreenState extends State<SettingsScreen> {
                       secondary: const Icon(Icons.auto_stories),
                       value: isFluentDefault,
                       onChanged: (val) => study.setFluentReadingMode(val),
+                    ),
+                    SwitchListTile(
+                      title: const Text('Vista Paralela de traducciones'),
+                      subtitle: Text(
+                        'Compara ${BibleTranslation.byCode(study.parallelPrimaryCode).shortName} ⇄ ${BibleTranslation.byCode(study.parallelSecondaryCode).shortName} versículo por versículo',
+                      ),
+                      secondary: const Icon(Icons.view_column_rounded),
+                      value: study.parallelModeEnabled,
+                      onChanged: (val) => study.setParallelModeEnabled(val),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.compare_arrows_rounded,
+                                    size: 18,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Traducciones paralelas predeterminadas',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () async {
+                                        final chosen = await TranslationPickerSheet.show(
+                                          context,
+                                          title: 'Versión Principal (A)',
+                                          selectedCode: study.parallelPrimaryCode,
+                                          isNewTestament: false,
+                                        );
+                                        if (chosen != null) {
+                                          await study.setParallelPrimaryCode(chosen);
+                                        }
+                                      },
+                                      child: Text(
+                                        'A: ${BibleTranslation.byCode(study.parallelPrimaryCode).shortName}',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Intercambiar A y B',
+                                    icon: const Icon(Icons.swap_horiz_rounded),
+                                    onPressed: () => study.swapParallelTranslations(),
+                                  ),
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () async {
+                                        final chosen = await TranslationPickerSheet.show(
+                                          context,
+                                          title: 'Versión Paralela (B)',
+                                          selectedCode: study.parallelSecondaryCode,
+                                          isNewTestament: false,
+                                        );
+                                        if (chosen != null) {
+                                          await study.setParallelSecondaryCode(chosen);
+                                        }
+                                      },
+                                      child: Text(
+                                        'B: ${BibleTranslation.byCode(study.parallelSecondaryCode).shortName}',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -371,7 +459,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                   leading: Icon(Icons.source_outlined),
                   title: Text('Fuentes textuales y tipográficas'),
                   subtitle: Text(
-                    'BHS (Hebreo), Tischendorf (Griego), Strong, STEPBible • Tipografías Ezra SIL, Gentium Plus, Cardo y Frank Ruhl Libre (SIL OFL)',
+                    'BHS (Hebreo), Tischendorf (Griego), Strong, STEPBible, Referencias TSK (OpenBible.info), Biblia del Oso 1569, RV1602, RV1909, VBL (CC BY-SA 4.0), Septuaginta LXX y KJV • Tipografías SIL OFL',
                   ),
                 ),
                 const ListTile(
@@ -598,7 +686,6 @@ class SettingsScreenState extends State<SettingsScreen> {
         ];
 
       case '1.4.0':
-      default:
         return const [
           _VersionFeatureItem(
             icon: Icons.menu_rounded,
@@ -634,6 +721,41 @@ class SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.explore_rounded,
             title: 'Guía de Uso Integral de 9 Pasos',
             desc: 'Recorrido interactivo coordinado que repasa las funciones consolidadas y presenta las novedades de la versión 1.4.0.',
+          ),
+        ];
+
+      case '1.4.5':
+      default:
+        return const [
+          _VersionFeatureItem(
+            icon: Icons.link_rounded,
+            title: 'Referencias Cruzadas TSK (~344.000 Vínculos Offline)',
+            desc: 'Integración completa del Treasury of Scripture Knowledge ordenada por relevancia con filtros AT, NT, AT ↔ NT y Más relevantes.',
+          ),
+          _VersionFeatureItem(
+            icon: Icons.auto_stories_rounded,
+            title: 'Lectura Rápida en Rangos y Navegación Encadenada',
+            desc: 'QuickVerseModalSheet ahora lee rangos completos (ej. Isaías 53:4-6) y permite explorar referencias encadenadas con historial y retorno instantáneo.',
+          ),
+          _VersionFeatureItem(
+            icon: Icons.view_column_rounded,
+            title: 'Vista Paralela de Capítulo Completo (9 Capas Offline)',
+            desc: 'Contrasta RV1960, Literal Interlineal, Original Hebreo/Griego, Biblia del Oso (1569), RV1602 (del Cántaro), RV1909, VBL, Septuaginta LXX (AT) y KJV.',
+          ),
+          _VersionFeatureItem(
+            icon: Icons.splitscreen_rounded,
+            title: 'Diseño Responsivo: Apilado Móvil y Split-Screen Horizontal',
+            desc: 'En vertical muestra tarjetas sincronizadas en Pergamino; en tablet u horizontal cambia automáticamente a 2 columnas alineadas por versículo.',
+          ),
+          _VersionFeatureItem(
+            icon: Icons.balance_rounded,
+            title: 'Comparador Rápido Multi-Versión por Versículo',
+            desc: 'Compara todas tus traducciones activas en una sola hoja modal con selección personalizable y copiado limpio al portapapeles.',
+          ),
+          _VersionFeatureItem(
+            icon: Icons.explore_rounded,
+            title: 'Guía de Uso Interactiva v1.4.5',
+            desc: 'Recorrido renovado destacando Vista Paralela y Referencias Cruzadas TSK junto con todo el ecosistema exegético de Berea.',
           ),
         ];
     }

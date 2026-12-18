@@ -125,6 +125,65 @@ def main():
     total_words = c.fetchone()[0]
     print(f"   • Total de palabras interlineales: {total_words}")
 
+    # 5. Auditoría Fase 4 (v1.4.5): Referencias Cruzadas (TSK)
+    print("5. Auditoría Fase 4 — Referencias Cruzadas (TSK):")
+    c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='cross_references'")
+    if not c.fetchone():
+        errors.append("Tabla cross_references no existe.")
+    else:
+        xref_total = c.execute("SELECT COUNT(*) FROM cross_references").fetchone()[0]
+        orphans_from = c.execute(
+            "SELECT COUNT(*) FROM cross_references cr LEFT JOIN verses v ON v.id = cr.from_verse_id WHERE v.id IS NULL"
+        ).fetchone()[0]
+        orphans_to = c.execute(
+            """
+            SELECT COUNT(*) FROM cross_references cr
+            LEFT JOIN verses v ON v.book_id = cr.to_book_id AND v.chapter = cr.to_chapter AND v.verse = cr.to_verse_start
+            WHERE v.id IS NULL
+            """
+        ).fetchone()[0]
+        print(f"   • Total de referencias cruzadas TSK: {xref_total:,}")
+        print(f"   • Huérfanas origen: {orphans_from} | Huérfanas destino: {orphans_to}")
+        if xref_total < 300000:
+            errors.append(f"Total de referencias TSK insuficiente: {xref_total}")
+        if orphans_from > 0 or orphans_to > 0:
+            errors.append(f"Referencias huérfanas detectadas: origen={orphans_from}, destino={orphans_to}")
+
+    # 6. Auditoría Fase 4 (v1.4.5): Traducciones Paralelas (9 capas)
+    print("6. Auditoría Fase 4 — Catálogo y Textos de Traducciones Paralelas:")
+    c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='translations'")
+    if not c.fetchone():
+        errors.append("Tabla translations no existe.")
+    else:
+        trans_codes = [r[0] for r in c.execute("SELECT code FROM translations ORDER BY sort_order").fetchall()]
+        expected_codes = ['rv60', 'literal', 'original', 'ssee1569', 'rv1602', 'rv1909', 'vbl', 'lxx', 'kjv']
+        print(f"   • Catálogo registrado ({len(trans_codes)}): {trans_codes}")
+        for code in expected_codes:
+            if code not in trans_codes:
+                errors.append(f"Traducción faltante en catálogo: {code}")
+
+        for code in ['ssee1569', 'rv1602', 'rv1909', 'vbl', 'kjv']:
+            cnt = c.execute("SELECT COUNT(*) FROM verse_translations WHERE translation_code = ?", (code,)).fetchone()[0]
+            pct = cnt / total_verses * 100 if total_verses else 0
+            print(f"   • {code:10s}: {cnt:,} / {total_verses:,} ({pct:.2f}%)")
+            if pct < 99.0:
+                errors.append(f"Cobertura insuficiente para {code}: {cnt}/{total_verses}")
+
+        lxx_cnt = c.execute("SELECT COUNT(*) FROM verse_translations WHERE translation_code = 'lxx'").fetchone()[0]
+        lxx_nt_cnt = c.execute(
+            """
+            SELECT COUNT(*) FROM verse_translations vt
+            JOIN verses v ON v.id = vt.verse_id
+            JOIN books b ON b.id = v.book_id
+            WHERE vt.translation_code = 'lxx' AND b.testament = 2
+            """
+        ).fetchone()[0]
+        print(f"   • {'lxx':10s}: {lxx_cnt:,} versículos AT (NT={lxx_nt_cnt})")
+        if lxx_cnt < 20000:
+            errors.append(f"Cobertura insuficiente para LXX (AT): {lxx_cnt}")
+        if lxx_nt_cnt > 0:
+            errors.append(f"LXX contiene {lxx_nt_cnt} versículos del NT inesperados.")
+
     conn.close()
 
     print("=" * 70)

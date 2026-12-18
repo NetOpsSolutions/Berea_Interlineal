@@ -10,6 +10,7 @@ Este plan detalla la hoja de ruta técnica y funcional para consolidar **Berea I
 > * **Entorno Visual Pergamino e Introducción Solemne**: Consultar [PLAN_DESPLIEGUE_PERGAMINO_E_INTRODUCCION.md](file:///d:/user/Desktop/SMART%20FILES/OCHOA%20MORA/TRABAJOS%20EN%20PHYTON/LogosKLogos/V0/Archivos_md/PLAN_DESPLIEGUE_PERGAMINO_E_INTRODUCCION.md) para la especificación del fondo cálido de Pergamino Alejandrino (Claro/Oscuro), la nueva pantalla de bienvenida con el lema de Hechos 17:11 y su documentación como novedad en la v1.3.1.
 > * **Versión 1.4.0 (Resumen Bíblico, Biografías y Menú Híbrido)**: Consultar [PLAN_DESPLIEGUE_V1.4.0_MODULO_RESUMEN_Y_DRAWER.md](file:///d:/user/Desktop/SMART%20FILES/OCHOA%20MORA/TRABAJOS%20EN%20PHYTON/LogosKLogos/V0/Archivos_md/PLAN_DESPLIEGUE_V1.4.0_MODULO_RESUMEN_Y_DRAWER.md) para la arquitectura de navegación híbrida (Barra inferior de 3 botones + Persiana lateral), la enciclopedia histórica de 66 libros, biografías de escritores y publicación como Borrador (Draft) en GitHub Releases.
 > * **Enriquecimiento Progresivo del Diccionario Strong (v1.3.5, v1.3.7 y v1.4.0)**: Consultar [PLAN_ENRIQUECIMIENTO_DICCIONARIO_STRONG_DERIVACIONES_Y_SIMILITUDES.md](file:///d:/user/Desktop/SMART%20FILES/OCHOA%20MORA/TRABAJOS%20EN%20PHYTON/LogosKLogos/V0/Archivos_md/PLAN_ENRIQUECIMIENTO_DICCIONARIO_STRONG_DERIVACIONES_Y_SIMILITUDES.md) para la estrategia escalonada: **v1.3.2 preservada y sellada en GitHub sin tocar**; **v1.3.5** (derivaciones, etimologías y STEPBible); **v1.3.7** (similitudes teológicas y familias derivadas); y **v1.4.0** (consolidación total con enciclopedia y persiana), con directorios en `release_builds/` y releases en GitHub estrictamente como Borradores (Draft: true).
+> * **Versión 1.5.0 — Fase 4 (Referencias Cruzadas TSK y Vistas Paralelas)**: Consultar [PLAN_DESPLIEGUE_V1.5.0_FASE4_ESTUDIO_INTERLINEAL.md](file:///d:/user/Desktop/SMART%20FILES/OCHOA%20MORA/TRABAJOS%20EN%20PHYTON/LogosKLogos/V0/Archivos_md/PLAN_DESPLIEGUE_V1.5.0_FASE4_ESTUDIO_INTERLINEAL.md) para la especificación completa de Referencias Cruzadas TSK (~340k enlaces), Vistas Paralelas comparativas (**RV1960, Literal, Original, Biblia del Oso 1569, RV1602, RV1909, VBL, Septuaginta LXX [AT] y KJV**) y el estado **EN STANDBY / EN PAUSA** de la Pronunciación Fonética y Audio (TTS).
 
 ---
 
@@ -428,22 +429,25 @@ sequenceDiagram
 
 ---
 
-## 🔍 Fase 4: Herramientas de Estudio Bíblico e Interlineal
+## 🔍 Fase 4: Herramientas de Estudio Bíblico e Interlineal (Plan Detallado v1.5.0)
 
-### 1. Referencias Cruzadas (Cross-References)
-- Integrar la base de datos de referencias cruzadas (*Treasury of Scripture Knowledge - TSK*).
-- Al pie de cada versículo, mostrar las citas bíblicas correlacionadas con navegación en un toque sin perder la posición original.
+> [!NOTE]
+> *Especificación técnica detallada*: [PLAN_DESPLIEGUE_V1.5.0_FASE4_ESTUDIO_INTERLINEAL.md](file:///d:/user/Desktop/SMART%20FILES/OCHOA%20MORA/TRABAJOS%20EN%20PHYTON/LogosKLogos/V0/Archivos_md/PLAN_DESPLIEGUE_V1.5.0_FASE4_ESTUDIO_INTERLINEAL.md)
 
-### 2. Vista Paralela / Comparativa de Traducciones
-- Permitir una vista dividida (*Split Screen* o toggle rápido) para contrastar:
-  - Reina-Valera 1960
-  - Traducción literal palabra por palabra
-  - Texto hebreo/griego original
-  - Posibilidad de incorporar versiones de dominio público adicionales (LBLA, KJV, Septuaginta LXX).
+### 1. Referencias Cruzadas (Cross-References) — 🟢 ACTIVO (v1.5.0)
+- Integrar la base de datos de referencias cruzadas (*Treasury of Scripture Knowledge - TSK*, ~340.000 vínculos offline en SQLite ordenados por relevancia).
+- Al pie de cada versículo expandido, mostrar las citas bíblicas correlacionadas con navegación en modal (`QuickVerseModalSheet`) sin perder la posición original, filtros AT/NT y navegación encadenada.
 
-### 3. Pronunciación Fonética y Audio (TTS)
-- Incorporar pronunciación aproximada o síntesis de voz (Text-to-Speech) para las raíces y palabras Strong en griego koiné y hebreo bíblico.
-- Guía interactiva de transliteración fonética.
+### 2. Vista Paralela / Comparativa de Traducciones — 🟢 ACTIVO (v1.5.0)
+- Permitir dos modalidades responsivas (Comparador rápido por versículo + Vista paralela de capítulo completo: apilada en móvil vertical y *Split-Screen* de 2 columnas sincronizadas en pantalla ancha/horizontal) para contrastar:
+  - Reina-Valera 1960 (base actual)
+  - Traducción literal palabra por palabra (desde el interlineal)
+  - Texto hebreo/griego original (fuentes SIL, RTL/LTR)
+  - Traducciones históricas y libres / dominio público offline: **Biblia del Oso (1569)**, **Reina-Valera 1602 (del Cántaro)**, **RV1909**, **VBL (Versión Biblia Libre)**, **Septuaginta LXX (Antiguo Testamento en griego)** y **KJV (King James Version)**.
+
+### 3. Pronunciación Fonética y Audio (TTS) — ⏸️ EN STANDBY / EN PAUSA
+- **Estado**: En pausa estratégica hasta decidir en qué momento y con qué estrategia de audio se implementará (evaluando audio curado vs. TTS nativo y guía interactiva de transliteración fonética offline).
+- No se implementará en la entrega inicial de v1.5.0.
 
 ---
 

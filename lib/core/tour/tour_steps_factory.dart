@@ -43,6 +43,8 @@ class TourStepsFactory {
     GlobalKey? tourDictionaryFirstItemKey,
     GlobalKey? tourSimilaritiesKey,
     GlobalKey? tourDerivedFamilyKey,
+    GlobalKey? tourParallelButtonKey,
+    GlobalKey? tourCrossRefChipKey,
   }) {
     final cleanVer = normalizeVersion(version);
 
@@ -92,7 +94,6 @@ class TourStepsFactory {
           tourThemeToggleKey: tourThemeToggleKey,
         );
       case '1.4.0':
-      default:
         return _buildV140Steps(
           bibleKey: bibleKey,
           dictionaryControlsKey: dictionaryControlsKey,
@@ -108,6 +109,23 @@ class TourStepsFactory {
           tourTypographyButtonKey: tourTypographyButtonKey,
           tourTheologicalPaletteKey: tourTheologicalPaletteKey,
           tourDictionaryFirstItemKey: tourDictionaryFirstItemKey,
+          onPrepareBibleStep: onPrepareBibleStep,
+        );
+      case '1.4.5':
+      default:
+        return _buildV145Steps(
+          bibleKey: bibleKey,
+          dictionaryControlsKey: dictionaryControlsKey,
+          studyTabsKey: studyTabsKey,
+          bibleVerseKeyResolver: bibleVerseKeyResolver,
+          tourDrawerButtonKey: tourDrawerButtonKey,
+          tourBottomNavDictionaryKey: tourBottomNavDictionaryKey,
+          tourBottomNavStudyKey: tourBottomNavStudyKey,
+          tourBookSummaryButtonKey: tourBookSummaryButtonKey,
+          tourDrawerTheologicalKey: tourDrawerTheologicalKey,
+          tourThemeToggleKey: tourThemeToggleKey,
+          tourParallelButtonKey: tourParallelButtonKey,
+          tourCrossRefChipKey: tourCrossRefChipKey,
           onPrepareBibleStep: onPrepareBibleStep,
         );
     }
@@ -578,6 +596,136 @@ class TourStepsFactory {
         description:
             'Puedes volver a repasar este recorrido interactivo cuando lo desees desde el menú lateral o desde Ajustes ➔ Ver guía de uso.',
         pointerLabel: '🧭 Guía de uso permanente',
+        demoKind: TourDemoKind.replayGuide,
+        tabIndex: 0,
+        targetKeyResolver: () => tourDrawerButtonKey ?? bibleKey,
+      ),
+    ];
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // 🔹 Versión 1.4.5: Fase 4 — Referencias Cruzadas TSK y Vistas Paralelas (8 pasos)
+  // ───────────────────────────────────────────────────────────────────────────
+  static List<TourStepConfig> _buildV145Steps({
+    required GlobalKey bibleKey,
+    required GlobalKey dictionaryControlsKey,
+    required GlobalKey studyTabsKey,
+    GlobalKey? Function()? bibleVerseKeyResolver,
+    GlobalKey? tourDrawerButtonKey,
+    GlobalKey? tourBottomNavDictionaryKey,
+    GlobalKey? tourBottomNavStudyKey,
+    GlobalKey? tourBookSummaryButtonKey,
+    GlobalKey? tourDrawerTheologicalKey,
+    GlobalKey? tourThemeToggleKey,
+    GlobalKey? tourParallelButtonKey,
+    GlobalKey? tourCrossRefChipKey,
+    Future<void> Function()? onPrepareBibleStep,
+  }) {
+    return [
+      // Paso 1: NOVEDAD v1.4.5 — Vista Paralela (9 Capas Offline)
+      TourStepConfig(
+        badge: 'NOVEDAD v1.4.5',
+        isNewFeature: true,
+        icon: Icons.view_column_rounded,
+        title: 'Vista Paralela de 9 Traducciones Offline',
+        description:
+            '¡Nueva herramienta de Fase 4! Activa el botón de columnas para contrastar RV1960 con Biblia del Oso (1569), RV1602 (del Cántaro), RV1909, VBL, Literal Interlineal, Original Hebreo/Griego, Septuaginta LXX (AT) y KJV. En horizontal cambia automáticamente a Split-Screen de 2 columnas.',
+        pointerLabel: '⚖️ Activar Vista Paralela',
+        demoKind: TourDemoKind.topBarControls,
+        tabIndex: 0,
+        targetKeyResolver: () => tourParallelButtonKey ?? bibleKey,
+      ),
+
+      // Paso 2: NOVEDAD v1.4.5 — Referencias Cruzadas TSK & Comparador Rápido
+      TourStepConfig(
+        badge: 'NOVEDAD v1.4.5',
+        isNewFeature: true,
+        icon: Icons.link_rounded,
+        title: 'Referencias Cruzadas (TSK) y Comparar',
+        description:
+            'Al expandir cualquier versículo encontrarás más de 344.000 referencias cruzadas TSK offline con filtros AT/NT y lectura rápida en modal sin perder tu pasaje actual, además del botón «Comparar» multi-versión.',
+        pointerLabel: '🔗 Referencias TSK y Comparar',
+        demoKind: TourDemoKind.chapterUnfold,
+        tabIndex: 0,
+        onPrepareStep: onPrepareBibleStep,
+        targetKeyResolver: () =>
+            tourCrossRefChipKey ?? bibleVerseKeyResolver?.call() ?? bibleKey,
+      ),
+
+      // Paso 3: Menú Lateral Persiana (Consolidado)
+      TourStepConfig(
+        badge: 'NAVEGACIÓN HÍBRIDA',
+        icon: Icons.menu_rounded,
+        title: 'Menú Persiana de Estudio (☰)',
+        description:
+            'Toca ☰ o desliza desde el borde izquierdo para acceder al Resumen de los 66 Libros, Biografías de los 35 Escritores, Búsqueda Global, Filtros Teológicos y Ajustes.',
+        pointerLabel: '☰ Persiana de herramientas',
+        demoKind: TourDemoKind.topBarControls,
+        tabIndex: 0,
+        targetKeyResolver: () => tourDrawerButtonKey ?? bibleKey,
+      ),
+
+      // Paso 4: Resumen Bíblico & Ficha del Libro
+      TourStepConfig(
+        badge: 'ENCICLOPEDIA BÍBLICA',
+        icon: Icons.history_edu_rounded,
+        title: 'Resumen de los 66 Libros y Biografías',
+        description:
+            'Consulta autor, fecha, contexto histórico, enfoque cristocéntrico y aplicación práctica del libro que lees directamente desde el icono de pergamino.',
+        pointerLabel: '📜 Ficha técnica del libro',
+        demoKind: TourDemoKind.futureModule,
+        tabIndex: 0,
+        targetKeyResolver: () => tourBookSummaryButtonKey ?? bibleKey,
+      ),
+
+      // Paso 5: Alternador de Tema Claro / Oscuro
+      TourStepConfig(
+        badge: 'PERGAMINO ALEJANDRINO',
+        icon: Icons.light_mode_rounded,
+        title: 'Tema Pergamino Diurno / Códice Noche',
+        description:
+            'Cambia al instante entre Modo Claro y Modo Oscuro con contraste WCAG AAA pulsando el icono de sol y luna en la barra superior.',
+        pointerLabel: '☀️/🌙 Cambiar tema al instante',
+        demoKind: TourDemoKind.topBarControls,
+        tabIndex: 0,
+        targetKeyResolver: () => tourThemeToggleKey ?? bibleKey,
+      ),
+
+      // Paso 6: Diccionario Strong Enriquecido
+      TourStepConfig(
+        badge: 'LÉXICO EXEGÉTICO',
+        icon: Icons.translate_rounded,
+        title: 'Diccionario Strong, STEPBible y Familias',
+        description:
+            'Explora las 14.197 raíces hebreas y griegas con 100% de derivaciones, definiciones STEPBible, similitudes teológicas y árboles de palabras derivadas.',
+        pointerLabel: '🔤 Diccionario Strong',
+        demoKind: TourDemoKind.typewriterDictionary,
+        tabIndex: 1,
+        targetKeyResolver: () => tourBottomNavDictionaryKey ?? dictionaryControlsKey,
+      ),
+
+      // Paso 7: Mi Estudio y Resaltadores Teológicos
+      TourStepConfig(
+        badge: 'ESTUDIO PERSONAL',
+        icon: Icons.bookmarks_rounded,
+        title: 'Mi Estudio y 5 Resaltadores Teológicos',
+        description:
+            'Todos tus marcadores, resaltados doctrinales, notas e historial permanecen protegidos de forma permanente en SQLite.',
+        pointerLabel: '📑 Panel de Mi Estudio',
+        demoKind: TourDemoKind.studyCollections,
+        tabIndex: 2,
+        targetKeyResolver: () =>
+            tourBottomNavStudyKey ?? tourDrawerTheologicalKey ?? studyTabsKey,
+      ),
+
+      // Paso 8: Ayuda Permanente
+      TourStepConfig(
+        badge: 'AYUDA PERMANENTE',
+        icon: Icons.explore_rounded,
+        title: 'Repite esta Guía cuando Desees',
+        description:
+            'Vuelve a abrir la Guía de Uso v1.4.5 en cualquier momento desde el menú lateral persiana o en Ajustes ➔ Ver guía de uso.',
+        pointerLabel: '🧭 Guía de Uso v1.4.5',
         demoKind: TourDemoKind.replayGuide,
         tabIndex: 0,
         targetKeyResolver: () => tourDrawerButtonKey ?? bibleKey,

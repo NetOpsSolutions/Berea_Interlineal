@@ -1,3 +1,5 @@
+import 'book_catalog.dart';
+
 class Book {
   final String id;
   final String name;
@@ -299,5 +301,299 @@ class BookSummary {
         'key_verse_ref': keyVerseRef,
         'practical_application': practicalApplication,
       };
+}
+
+// ---------------------------------------------------------------------------
+// FASE 4 (v1.4.5): Referencias Cruzadas (TSK) y Vistas Paralelas
+// ---------------------------------------------------------------------------
+
+class CrossReferenceItem {
+  final int id;
+  final int fromVerseId;
+  final String toBookId;
+  final int toChapter;
+  final int toVerseStart;
+  final int toVerseEnd;
+  final int votes;
+  final String relationScope; // 'at_nt', 'sinoptico', 'mismo_libro', 'general'
+  final String? previewText;
+  final int? toTestament;
+
+  const CrossReferenceItem({
+    required this.id,
+    required this.fromVerseId,
+    required this.toBookId,
+    required this.toChapter,
+    required this.toVerseStart,
+    required this.toVerseEnd,
+    required this.votes,
+    required this.relationScope,
+    this.previewText,
+    this.toTestament,
+  });
+
+  bool get isRange => toVerseEnd > toVerseStart;
+  bool get isCrossTestament => relationScope == 'at_nt';
+
+  String get toBookName => BookCatalog.nameById(toBookId);
+
+  String get formattedRef {
+    if (isRange) {
+      return '$toBookName $toChapter:$toVerseStart-$toVerseEnd';
+    }
+    return '$toBookName $toChapter:$toVerseStart';
+  }
+
+  String get scopeLabel {
+    switch (relationScope) {
+      case 'at_nt':
+        return 'AT ↔ NT';
+      case 'sinoptico':
+        return 'Sinóptico';
+      case 'mismo_libro':
+        return 'Mismo libro';
+      default:
+        return 'Paralelo';
+    }
+  }
+
+  factory CrossReferenceItem.fromMap(Map<String, Object?> m) {
+    final start = (m['to_verse_start'] as num?)?.toInt() ?? 1;
+    final end = (m['to_verse_end'] as num?)?.toInt() ?? start;
+    return CrossReferenceItem(
+      id: (m['id'] as num?)?.toInt() ?? 0,
+      fromVerseId: (m['from_verse_id'] as num?)?.toInt() ?? 0,
+      toBookId: (m['to_book_id'] as String?) ?? '',
+      toChapter: (m['to_chapter'] as num?)?.toInt() ?? 1,
+      toVerseStart: start,
+      toVerseEnd: end < start ? start : end,
+      votes: (m['votes'] as num?)?.toInt() ?? 0,
+      relationScope: (m['relation_scope'] as String?) ?? 'general',
+      previewText: m['preview_text'] as String?,
+      toTestament: (m['to_testament'] as num?)?.toInt(),
+    );
+  }
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'from_verse_id': fromVerseId,
+        'to_book_id': toBookId,
+        'to_chapter': toChapter,
+        'to_verse_start': toVerseStart,
+        'to_verse_end': toVerseEnd,
+        'votes': votes,
+        'relation_scope': relationScope,
+        'preview_text': previewText,
+        'to_testament': toTestament,
+      };
+}
+
+class BibleTranslation {
+  final String code;
+  final String name;
+  final String shortName;
+  final String language; // 'es', 'en', 'gr', 'he_gr'
+  final String scope; // 'all' | 'ot'
+  final bool isVirtual;
+  final String license;
+  final String description;
+  final int sortOrder;
+
+  const BibleTranslation({
+    required this.code,
+    required this.name,
+    required this.shortName,
+    required this.language,
+    this.scope = 'all',
+    this.isVirtual = false,
+    this.license = '',
+    this.description = '',
+    this.sortOrder = 0,
+  });
+
+  bool get isOtOnly => scope == 'ot';
+  bool get isGreekScript => language == 'gr';
+  bool get isOriginalScript => language == 'he_gr';
+  bool get isSpanish => language == 'es';
+  bool get isEnglish => language == 'en';
+
+  String get groupLabel {
+    if (language == 'es') return 'Español';
+    if (language == 'he_gr' || language == 'gr') return 'Lenguas Originales / LXX';
+    return 'Inglés';
+  }
+
+  factory BibleTranslation.fromMap(Map<String, Object?> m) => BibleTranslation(
+        code: (m['code'] as String?) ?? '',
+        name: (m['name'] as String?) ?? '',
+        shortName: (m['short_name'] as String?) ?? '',
+        language: (m['language'] as String?) ?? 'es',
+        scope: (m['scope'] as String?) ?? 'all',
+        isVirtual: ((m['is_virtual'] as num?)?.toInt() ?? 0) == 1,
+        license: (m['license'] as String?) ?? '',
+        description: (m['description'] as String?) ?? '',
+        sortOrder: (m['sort_order'] as num?)?.toInt() ?? 0,
+      );
+
+  Map<String, Object?> toMap() => {
+        'code': code,
+        'name': name,
+        'short_name': shortName,
+        'language': language,
+        'scope': scope,
+        'is_virtual': isVirtual ? 1 : 0,
+        'license': license,
+        'description': description,
+        'sort_order': sortOrder,
+      };
+
+  static const List<BibleTranslation> defaultCatalog = [
+    BibleTranslation(
+      code: 'rv60',
+      name: 'Reina-Valera 1960',
+      shortName: 'RV60',
+      language: 'es',
+      scope: 'all',
+      isVirtual: true,
+      license: 'Base de Berea Interlineal',
+      description: 'Texto clásico de referencia en español de la familia Reina-Valera.',
+      sortOrder: 1,
+    ),
+    BibleTranslation(
+      code: 'literal',
+      name: 'Literal Interlineal',
+      shortName: 'LITERAL',
+      language: 'es',
+      scope: 'all',
+      isVirtual: true,
+      license: 'Generado desde léxico interlineal',
+      description: 'Traducción directa palabra por palabra desde el texto hebreo (BHS) y griego koiné.',
+      sortOrder: 2,
+    ),
+    BibleTranslation(
+      code: 'original',
+      name: 'Texto Original (BHS / Koiné)',
+      shortName: 'ORIGINAL',
+      language: 'he_gr',
+      scope: 'all',
+      isVirtual: true,
+      license: 'Dominio Público',
+      description: 'Lectura limpia del manuscrito original en Hebreo Bíblico (AT, RTL) y Griego Koiné (NT, LTR).',
+      sortOrder: 3,
+    ),
+    BibleTranslation(
+      code: 'ssee1569',
+      name: 'Biblia del Oso (1569)',
+      shortName: 'OSO 1569',
+      language: 'es',
+      scope: 'all',
+      isVirtual: false,
+      license: 'Dominio Público',
+      description: 'Primera traducción completa de la Biblia al castellano desde lenguas originales por Casiodoro de Reina (1569).',
+      sortOrder: 4,
+    ),
+    BibleTranslation(
+      code: 'rv1602',
+      name: 'Reina-Valera 1602 (del Cántaro)',
+      shortName: 'RV1602',
+      language: 'es',
+      scope: 'all',
+      isVirtual: false,
+      license: 'Dominio Público',
+      description: 'Primera revisión clásica de la Biblia del Oso realizada por Cipriano de Valera en Ámsterdam (1602).',
+      sortOrder: 5,
+    ),
+    BibleTranslation(
+      code: 'rv1909',
+      name: 'Reina-Valera 1909',
+      shortName: 'RV1909',
+      language: 'es',
+      scope: 'all',
+      isVirtual: false,
+      license: 'Dominio Público',
+      description: 'Revisión clásica de 1909 de la tradición Reina-Valera para contraste histórico con RV1960.',
+      sortOrder: 6,
+    ),
+    BibleTranslation(
+      code: 'vbl',
+      name: 'Versión Biblia Libre (VBL)',
+      shortName: 'VBL',
+      language: 'es',
+      scope: 'all',
+      isVirtual: false,
+      license: 'CC BY-SA 4.0',
+      description: 'Traducción contemporánea, clara y libre en español actual para contrastar pasajes complejos.',
+      sortOrder: 7,
+    ),
+    BibleTranslation(
+      code: 'lxx',
+      name: 'Septuaginta (LXX)',
+      shortName: 'LXX',
+      language: 'gr',
+      scope: 'ot',
+      isVirtual: false,
+      license: 'Dominio Público',
+      description: 'Antiguo Testamento en griego koiné (Los Setenta) usado en el siglo I; vital para citas del AT en el NT.',
+      sortOrder: 8,
+    ),
+    BibleTranslation(
+      code: 'kjv',
+      name: 'King James Version (KJV)',
+      shortName: 'KJV',
+      language: 'en',
+      scope: 'all',
+      isVirtual: false,
+      license: 'Dominio Público (1769)',
+      description: 'Traducción inglesa clásica de 1769; puente directo con las definiciones originales de James Strong (1890).',
+      sortOrder: 9,
+    ),
+  ];
+
+  static BibleTranslation byCode(String code, {List<BibleTranslation>? catalog}) {
+    final list = catalog ?? defaultCatalog;
+    for (final t in list) {
+      if (t.code == code) return t;
+    }
+    return defaultCatalog.first;
+  }
+}
+
+class ParallelVerseBundle {
+  final Verse baseVerse;
+  final Map<String, String> texts;
+
+  const ParallelVerseBundle({
+    required this.baseVerse,
+    required this.texts,
+  });
+
+  static String buildLiteralText(Verse verse) {
+    final parts = verse.words
+        .map((w) => w.translation.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    return parts.join(' ');
+  }
+
+  static String buildOriginalText(Verse verse) {
+    final parts = verse.words
+        .map((w) => w.surface.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    return parts.join(' ');
+  }
+
+  String? textFor(String code) {
+    if (code == 'rv60') return baseVerse.translation;
+    if (code == 'literal') {
+      final lit = buildLiteralText(baseVerse);
+      return lit.isNotEmpty ? lit : baseVerse.translation;
+    }
+    if (code == 'original') {
+      final orig = buildOriginalText(baseVerse);
+      return orig.isNotEmpty ? orig : null;
+    }
+    return texts[code];
+  }
 }
 

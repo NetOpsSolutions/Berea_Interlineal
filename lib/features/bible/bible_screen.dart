@@ -11,6 +11,9 @@ import '../../data/study_service.dart';
 import '../dictionary/strong_detail_screen.dart';
 import '../dictionary/widgets/linked_strong_text.dart';
 import '../summaries/book_summary_sheet.dart';
+import 'cross_references_sheet.dart';
+import 'parallel_compare_sheet.dart';
+import 'quick_verse_modal_sheet.dart';
 
 class BibleScreen extends StatefulWidget {
   final String? initialBookId;
@@ -23,6 +26,8 @@ class BibleScreen extends StatefulWidget {
   final GlobalKey? tourChapterModeButtonKey;
   final GlobalKey? tourTypographyButtonKey;
   final GlobalKey? tourTheologicalPaletteKey;
+  final GlobalKey? tourParallelButtonKey;
+  final GlobalKey? tourCrossRefChipKey;
   final bool showExegesisSections;
 
   const BibleScreen({
@@ -37,6 +42,8 @@ class BibleScreen extends StatefulWidget {
     this.tourChapterModeButtonKey,
     this.tourTypographyButtonKey,
     this.tourTheologicalPaletteKey,
+    this.tourParallelButtonKey,
+    this.tourCrossRefChipKey,
     this.showExegesisSections = true,
   });
 
@@ -56,6 +63,14 @@ class BibleScreenState extends State<BibleScreen> {
   int? _expandedVerseNumber;
   bool _forceShowInterlinearInExpanded = false;
   bool _loading = false;
+
+  // Fase 4 (v1.4.5): Referencias Cruzadas TSK y Vista Paralela
+  Map<int, int> _crossRefCounts = const {};
+  final Map<int, List<CrossReferenceItem>> _topCrossRefsByVerseId = {};
+  List<BibleTranslation> _translationsCatalog = BibleTranslation.defaultCatalog;
+  Map<int, String> _parallelPrimaryTexts = const {};
+  Map<int, String> _parallelSecondaryTexts = const {};
+  String _loadedParallelKey = '';
 
   final ScrollController _chapterScrollController = ScrollController();
 
@@ -98,10 +113,12 @@ class BibleScreenState extends State<BibleScreen> {
     }
     if (!mounted) return;
     if (_chapterVerses.isNotEmpty) {
+      final firstVerse = _chapterVerses.first;
       setState(() {
-        _expandedVerseNumber = _chapterVerses.first.verse;
+        _expandedVerseNumber = firstVerse.verse;
         _forceShowInterlinearInExpanded = true;
       });
+      await _loadTopCrossRefsForVerse(firstVerse);
     }
   }
 
@@ -110,6 +127,12 @@ class BibleScreenState extends State<BibleScreen> {
   @override
   void initState() {
     super.initState();
+    StudyService.instance.addListener(_onStudyPrefsChanged);
+    DatabaseService.instance.getAvailableTranslations().then((list) {
+      if (mounted && list.isNotEmpty) {
+        setState(() => _translationsCatalog = list);
+      }
+    });
 
     if (widget.initialBookId != null) {
       final b = BookCatalog.byId(widget.initialBookId!);
@@ -126,8 +149,50 @@ class BibleScreenState extends State<BibleScreen> {
 
   @override
   void dispose() {
+    StudyService.instance.removeListener(_onStudyPrefsChanged);
     _chapterScrollController.dispose();
     super.dispose();
+  }
+
+  void _onStudyPrefsChanged() {
+    if (!mounted) return;
+    final study = StudyService.instance;
+    if (study.parallelModeEnabled) {
+      final desiredKey =
+          '$_bookId:$_chapter:${study.parallelPrimaryCode}:${study.parallelSecondaryCode}';
+      if (desiredKey != _loadedParallelKey) {
+        _loadParallelTexts();
+      }
+    }
+  }
+
+  Future<void> _loadParallelTexts() async {
+    final study = StudyService.instance;
+    final pCode = study.parallelPrimaryCode;
+    final sCode = study.parallelSecondaryCode;
+    final key = '$_bookId:$_chapter:$pCode:$sCode';
+    final results = await Future.wait([
+      DatabaseService.instance.getChapterTranslationTexts(_bookId, _chapter, pCode),
+      DatabaseService.instance.getChapterTranslationTexts(_bookId, _chapter, sCode),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _parallelPrimaryTexts = results[0];
+      _parallelSecondaryTexts = results[1];
+      _loadedParallelKey = key;
+    });
+  }
+
+  Future<void> _loadTopCrossRefsForVerse(Verse v) async {
+    if (_topCrossRefsByVerseId.containsKey(v.id)) return;
+    final list = await DatabaseService.instance.getCrossReferencesForVerse(
+      v.id,
+      limit: 5,
+    );
+    if (!mounted) return;
+    setState(() {
+      _topCrossRefsByVerseId[v.id] = list;
+    });
   }
 
   GlobalKey _keyForVerse(int verseNum) {
@@ -152,8 +217,27 @@ class BibleScreenState extends State<BibleScreen> {
   Future<void> _load({bool scrollToTargetVerse = false, bool scrollToTop = false}) async {
     setState(() => _loading = true);
 
-    final verses = await DatabaseService.instance.getChapterVerses(_bookId, _chapter);
+    final study = StudyService.instance;
+    final parallelActive = study.parallelModeEnabled;
+    final pCode = study.parallelPrimaryCode;
+    final sCode = study.parallelSecondaryCode;
+
+    final futures = <Future<dynamic>>[
+      DatabaseService.instance.getChapterVerses(_bookId, _chapter),
+      DatabaseService.instance.getCrossReferenceCountsForChapter(_bookId, _chapter),
+      if (parallelActive)
+        DatabaseService.instance.getChapterTranslationTexts(_bookId, _chapter, pCode),
+      if (parallelActive)
+        DatabaseService.instance.getChapterTranslationTexts(_bookId, _chapter, sCode),
+    ];
+
+    final results = await Future.wait(futures);
     if (!mounted) return;
+
+    final verses = results[0] as List<Verse>;
+    final xrefCounts = results[1] as Map<int, int>;
+    final pTexts = parallelActive ? (results[2] as Map<int, String>) : const <int, String>{};
+    final sTexts = parallelActive ? (results[3] as Map<int, String>) : const <int, String>{};
 
     int maxV = verses.isNotEmpty ? verses.last.verse : 1;
     if (verses.isEmpty) {
@@ -180,11 +264,22 @@ class BibleScreenState extends State<BibleScreen> {
 
     setState(() {
       _chapterVerses = verses;
+      _crossRefCounts = xrefCounts;
+      _parallelPrimaryTexts = pTexts;
+      _parallelSecondaryTexts = sTexts;
+      _loadedParallelKey = parallelActive ? '$_bookId:$_chapter:$pCode:$sCode' : '';
       _maxVerse = maxV < 1 ? 1 : maxV;
       _verse = clampedVerse;
       _currentVerse = activeVerse;
       _loading = false;
     });
+
+    if (_expandedVerseNumber != null) {
+      final expandedV = verses.where((v) => v.verse == _expandedVerseNumber).firstOrNull;
+      if (expandedV != null) {
+        _loadTopCrossRefsForVerse(expandedV);
+      }
+    }
 
     if (activeVerse != null) {
       StudyService.instance.addToHistory(
@@ -370,6 +465,119 @@ class BibleScreenState extends State<BibleScreen> {
     );
   }
 
+  Future<void> _toggleParallelMode() async {
+    final study = StudyService.instance;
+    final next = !study.parallelModeEnabled;
+    // Asegurar vista de capítulo completo al activar Vista Paralela para comparar el capítulo entero
+    if (next && !study.chapterReadingMode) {
+      await study.setChapterReadingMode(true);
+    }
+    await study.setParallelModeEnabled(next);
+    if (next) {
+      await _loadParallelTexts();
+    }
+    if (!mounted) return;
+    final pName = BibleTranslation.byCode(
+      study.parallelPrimaryCode,
+      catalog: _translationsCatalog,
+    ).shortName;
+    final sName = BibleTranslation.byCode(
+      study.parallelSecondaryCode,
+      catalog: _translationsCatalog,
+    ).shortName;
+    AppSnackBar.show(
+      context,
+      icon: Icons.view_column_rounded,
+      message: next
+          ? 'Vista Paralela activada ($pName ⇄ $sName)'
+          : 'Vista Paralela desactivada',
+      duration: const Duration(seconds: 2),
+    );
+  }
+
+  Future<void> _pickParallelTranslation({required bool isPrimary}) async {
+    final study = StudyService.instance;
+    final current = isPrimary ? study.parallelPrimaryCode : study.parallelSecondaryCode;
+    final chosen = await TranslationPickerSheet.show(
+      context,
+      title: isPrimary ? 'Versión Principal (A)' : 'Versión Paralela (B)',
+      selectedCode: current,
+      isNewTestament: _book.testament == 2,
+      catalog: _translationsCatalog,
+    );
+    if (chosen == null || chosen == current || !mounted) return;
+    if (isPrimary) {
+      await study.setParallelPrimaryCode(chosen);
+    } else {
+      await study.setParallelSecondaryCode(chosen);
+    }
+    await _loadParallelTexts();
+  }
+
+  Future<void> _swapParallelTranslations() async {
+    HapticFeedback.selectionClick();
+    final oldPrimary = _parallelPrimaryTexts;
+    final oldSecondary = _parallelSecondaryTexts;
+    await StudyService.instance.swapParallelTranslations();
+    if (!mounted) return;
+    final study = StudyService.instance;
+    setState(() {
+      _parallelPrimaryTexts = oldSecondary;
+      _parallelSecondaryTexts = oldPrimary;
+      _loadedParallelKey =
+          '$_bookId:$_chapter:${study.parallelPrimaryCode}:${study.parallelSecondaryCode}';
+    });
+  }
+
+  String? _resolveParallelText(Verse v, String code, Map<int, String> chapterMap) {
+    if (code == 'rv60') return v.translation;
+    if (code == 'literal') {
+      final lit = ParallelVerseBundle.buildLiteralText(v);
+      return lit.isNotEmpty ? lit : v.translation;
+    }
+    if (code == 'original') {
+      final orig = ParallelVerseBundle.buildOriginalText(v);
+      return orig.isNotEmpty ? orig : null;
+    }
+    return chapterMap[v.verse];
+  }
+
+  void _openCrossReferencesForVerse(Verse v) {
+    CrossReferencesSheet.show(
+      context,
+      fromVerseId: v.id,
+      fromBookId: v.bookId,
+      fromChapter: v.chapter,
+      fromVerse: v.verse,
+      onOpenFullReader: (b, c, vs) => goToVerse(b, c, vs),
+    );
+  }
+
+  void _openQuickCrossRefFromVerse(Verse origin, CrossReferenceItem item) {
+    final originRef = '${BookCatalog.nameById(origin.bookId)} ${origin.chapter}:${origin.verse}';
+    QuickVerseModalSheet.show(
+      context,
+      bookId: item.toBookId,
+      chapter: item.toChapter,
+      verse: item.toVerseStart,
+      endVerse: item.toVerseEnd,
+      rawRef: item.formattedRef,
+      breadcrumbs: [
+        QuickVerseCrumb(
+          bookId: origin.bookId,
+          chapter: origin.chapter,
+          verse: origin.verse,
+          label: originRef,
+        ),
+      ],
+      onOpenFullReader: (b, c, vs) => goToVerse(b, c, vs),
+    );
+  }
+
+  void _openCompareForVerse(Verse v) {
+    ParallelCompareSheet.show(context, verse: v);
+  }
+
   Future<void> _toggleBookmarkForVerse(Verse v) async {
     final added = await StudyService.instance.toggleBookmark(
       bookId: v.bookId,
@@ -524,6 +732,7 @@ class BibleScreenState extends State<BibleScreen> {
       builder: (context, _) {
         final chapterMode = StudyService.instance.chapterReadingMode;
         final fluentMode = StudyService.instance.fluentReadingMode;
+        final parallelMode = StudyService.instance.parallelModeEnabled;
         final activeSingleVerse = _currentVerse;
         final singleBookmarked = activeSingleVerse != null &&
             StudyService.instance.isBookmarked(
@@ -556,6 +765,7 @@ class BibleScreenState extends State<BibleScreen> {
             actions: [
               IconButton(
                 key: widget.tourThemeToggleKey,
+                visualDensity: VisualDensity.compact,
                 icon: Icon(
                   theme.brightness == Brightness.dark
                       ? Icons.light_mode_rounded
@@ -572,16 +782,30 @@ class BibleScreenState extends State<BibleScreen> {
               if (widget.tourBookSummaryButtonKey != null)
                 IconButton(
                   key: widget.tourBookSummaryButtonKey,
+                  visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.history_edu_rounded),
                   tooltip: 'Ficha histórica y resumen de ${_book.name}',
                   onPressed: _openCurrentBookSummary,
                 ),
+              IconButton(
+                key: widget.tourParallelButtonKey,
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.view_column_rounded,
+                  color: parallelMode ? theme.colorScheme.primary : null,
+                ),
+                tooltip: parallelMode
+                    ? 'Desactivar Vista Paralela de traducciones'
+                    : 'Activar Vista Paralela de traducciones',
+                onPressed: _toggleParallelMode,
+              ),
               Row(
                 key: tourAppBarActionsKey,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
                     key: widget.tourChapterModeButtonKey,
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       chapterMode ? Icons.menu_book_rounded : Icons.looks_one_outlined,
                       color: chapterMode ? theme.colorScheme.primary : null,
@@ -592,6 +816,7 @@ class BibleScreenState extends State<BibleScreen> {
                     onPressed: _toggleChapterMode,
                   ),
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       fluentMode ? Icons.auto_stories_rounded : Icons.translate_rounded,
                       color: fluentMode ? theme.colorScheme.primary : null,
@@ -603,6 +828,7 @@ class BibleScreenState extends State<BibleScreen> {
                   ),
                   IconButton(
                     key: widget.tourTypographyButtonKey,
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.text_fields_rounded),
                     tooltip: 'Tipografías académicas y tamaño de letra',
                     onPressed: _openAppearanceSheet,
@@ -636,6 +862,9 @@ class BibleScreenState extends State<BibleScreen> {
                 // Barra compacta de navegación de pasaje y capítulo
                 _buildPassageHeaderBar(theme, chapterMode, fluentMode),
 
+                // Sub-barra compacta de selección de traducciones paralelas (Fase 4)
+                if (chapterMode && parallelMode) _buildParallelSelectorBar(theme),
+
                 // Área principal de lectura con soporte de gestos swipe laterales
                 Expanded(
                   child: GestureDetector(
@@ -646,7 +875,12 @@ class BibleScreenState extends State<BibleScreen> {
                         : chapterMode
                             ? (_chapterVerses.isEmpty
                                 ? _Empty(onRetry: _load)
-                                : _buildChapterReadingView(theme, isHebrew, fluentMode))
+                                : _buildChapterReadingView(
+                                    theme,
+                                    isHebrew,
+                                    fluentMode,
+                                    parallelMode,
+                                  ))
                             : (activeSingleVerse == null
                                 ? _Empty(onRetry: _load)
                                 : Padding(
@@ -662,6 +896,11 @@ class BibleScreenState extends State<BibleScreen> {
                                         activeSingleVerse.chapter,
                                         activeSingleVerse.verse,
                                       ),
+                                      crossRefCount: _crossRefCounts[activeSingleVerse.verse] ?? 0,
+                                      onOpenCrossReferences: () =>
+                                          _openCrossReferencesForVerse(activeSingleVerse),
+                                      onCompareVerse: () =>
+                                          _openCompareForVerse(activeSingleVerse),
                                       onWordTap: _openWordSheet,
                                       onEditNote: () => _editVerseNoteDialog(activeSingleVerse),
                                       onApplyHighlight: (colorKey, {selectedFragment}) =>
@@ -780,7 +1019,166 @@ class BibleScreenState extends State<BibleScreen> {
     );
   }
 
-  Widget _buildChapterReadingView(ThemeData theme, bool isHebrew, bool fluentMode) {
+  Widget _buildParallelSelectorBar(ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
+    final study = StudyService.instance;
+    final primary = BibleTranslation.byCode(
+      study.parallelPrimaryCode,
+      catalog: _translationsCatalog,
+    );
+    final secondary = BibleTranslation.byCode(
+      study.parallelSecondaryCode,
+      catalog: _translationsCatalog,
+    );
+    final isNt = _book.testament == 2;
+    final primaryIsLxxNt = isNt && primary.code == 'lxx';
+    final secondaryIsLxxNt = isNt && secondary.code == 'lxx';
+
+    final barBg = isDark ? const Color(0xFF1F1915) : const Color(0xFFEDE4CE);
+    final pillBg = isDark ? const Color(0xFF2B221C) : const Color(0xFFF7F1E1);
+    final borderColor = isDark ? const Color(0xFF4A3E34) : const Color(0xFFD6C4A1);
+    final accentGold = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    final textColor = isDark ? const Color(0xFFFDFBF7) : const Color(0xFF261D17);
+
+    Widget buildPickerPill(BibleTranslation t, {required bool isPrimary}) {
+      return Expanded(
+        child: Material(
+          color: pillBg,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => _pickParallelTranslation(isPrimary: isPrimary),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isPrimary ? accentGold.withValues(alpha: 0.65) : borderColor,
+                  width: isPrimary ? 1.2 : 1.0,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      t.shortName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.arrow_drop_down_rounded, size: 18, color: accentGold),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+          decoration: BoxDecoration(
+            color: barBg,
+            border: Border(
+              bottom: BorderSide(color: borderColor.withValues(alpha: 0.7)),
+            ),
+          ),
+          child: Row(
+            children: [
+              buildPickerPill(primary, isPrimary: true),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: IconButton.filledTonal(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Intercambiar traducciones',
+                  onPressed: _swapParallelTranslations,
+                  icon: Icon(Icons.swap_horiz_rounded, size: 20, color: accentGold),
+                ),
+              ),
+              buildPickerPill(secondary, isPrimary: false),
+            ],
+          ),
+        ),
+        if (primaryIsLxxNt || secondaryIsLxxNt)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF282018) : const Color(0xFFF3E7CB),
+              border: Border(bottom: BorderSide(color: borderColor)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline_rounded, size: 18, color: accentGold),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'La Septuaginta (LXX) corresponde al Antiguo Testamento (39 libros).',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: textColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: accentGold,
+                    foregroundColor: isDark ? const Color(0xFF1B1613) : Colors.white,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
+                  onPressed: () async {
+                    if (primaryIsLxxNt) {
+                      await study.setParallelPrimaryCode('original');
+                    }
+                    if (secondaryIsLxxNt) {
+                      await study.setParallelSecondaryCode('original');
+                    }
+                    await _loadParallelTexts();
+                  },
+                  child: const Text(
+                    'Griego Koiné (NT)',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildChapterReadingView(
+    ThemeData theme,
+    bool isHebrew,
+    bool fluentMode,
+    bool parallelMode,
+  ) {
+    final study = StudyService.instance;
+    final primaryTrans = BibleTranslation.byCode(
+      study.parallelPrimaryCode,
+      catalog: _translationsCatalog,
+    );
+    final secondaryTrans = BibleTranslation.byCode(
+      study.parallelSecondaryCode,
+      catalog: _translationsCatalog,
+    );
+    final isNt = _book.testament == 2;
+    final primaryIsLxxNt = isNt && primaryTrans.code == 'lxx';
+    final secondaryIsLxxNt = isNt && secondaryTrans.code == 'lxx';
+
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 220),
       child: SingleChildScrollView(
@@ -807,7 +1205,9 @@ class BibleScreenState extends State<BibleScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Toca un versículo para expandir su análisis interlineal y resaltadores • Desliza a los lados para cambiar de capítulo',
+                          parallelMode
+                              ? 'Vista Paralela (${primaryTrans.shortName} ⇄ ${secondaryTrans.shortName}) • Toca un versículo para expandir interlineal y referencias'
+                              : 'Toca un versículo para expandir su análisis interlineal, referencias y resaltadores • Desliza para cambiar de capítulo',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontSize: 11.5,
@@ -827,6 +1227,8 @@ class BibleScreenState extends State<BibleScreen> {
               final noteItem = StudyService.instance.getVerseNote(v.bookId, v.chapter, v.verse);
               final highlightItem =
                   StudyService.instance.getVerseHighlight(v.bookId, v.chapter, v.verse);
+              final xrefCount = _crossRefCounts[v.verse] ?? 0;
+              final topRefs = _topCrossRefsByVerseId[v.id] ?? const <CrossReferenceItem>[];
 
               return Container(
                 key: _keyForVerse(v.verse),
@@ -839,10 +1241,28 @@ class BibleScreenState extends State<BibleScreen> {
                   isBookmarked: isBookmarked,
                   noteText: noteItem?.note,
                   highlight: highlightItem,
+                  crossRefCount: xrefCount,
+                  topCrossRefs: topRefs,
+                  parallelMode: parallelMode,
+                  primaryTranslation: parallelMode ? primaryTrans : null,
+                  secondaryTranslation: parallelMode ? secondaryTrans : null,
+                  primaryParallelText: parallelMode
+                      ? (primaryIsLxxNt
+                          ? null
+                          : _resolveParallelText(v, primaryTrans.code, _parallelPrimaryTexts))
+                      : null,
+                  secondaryParallelText: parallelMode
+                      ? (secondaryIsLxxNt
+                          ? null
+                          : _resolveParallelText(v, secondaryTrans.code, _parallelSecondaryTexts))
+                      : null,
+                  isLxxInNtPrimary: primaryIsLxxNt,
+                  isLxxInNtSecondary: secondaryIsLxxNt,
                   onToggleExpand: () {
                     HapticFeedback.selectionClick();
+                    final willExpand = _expandedVerseNumber != v.verse;
                     setState(() {
-                      if (_expandedVerseNumber == v.verse) {
+                      if (!willExpand) {
                         _expandedVerseNumber = null;
                         _forceShowInterlinearInExpanded = false;
                       } else {
@@ -852,6 +1272,9 @@ class BibleScreenState extends State<BibleScreen> {
                         _forceShowInterlinearInExpanded = false;
                       }
                     });
+                    if (willExpand) {
+                      _loadTopCrossRefsForVerse(v);
+                    }
                     StudyService.instance.addToHistory(
                       bookId: v.bookId,
                       chapter: v.chapter,
@@ -869,6 +1292,9 @@ class BibleScreenState extends State<BibleScreen> {
                   onToggleBookmark: () => _toggleBookmarkForVerse(v),
                   onEditNote: () => _editVerseNoteDialog(v),
                   onCopyVerse: () => _copyVerseToClipboard(v),
+                  onOpenCrossReferences: () => _openCrossReferencesForVerse(v),
+                  onTapQuickCrossRef: (item) => _openQuickCrossRefFromVerse(v, item),
+                  onCompareVerse: () => _openCompareForVerse(v),
                   onApplyHighlight: (colorKey, {selectedFragment}) => _applyHighlightForVerse(
                     v,
                     colorKey,
@@ -877,6 +1303,7 @@ class BibleScreenState extends State<BibleScreen> {
                   onClearHighlight: () =>
                       StudyService.instance.removeVerseHighlight(v.bookId, v.chapter, v.verse),
                   tourTheologicalPaletteKey: v.verse == 1 ? widget.tourTheologicalPaletteKey : null,
+                  tourCrossRefChipKey: v.verse == 1 ? widget.tourCrossRefChipKey : null,
                 ),
               );
             }),
@@ -899,15 +1326,28 @@ class _ChapterVerseBlock extends StatefulWidget {
   final bool isBookmarked;
   final String? noteText;
   final VerseHighlightItem? highlight;
+  final int crossRefCount;
+  final List<CrossReferenceItem> topCrossRefs;
+  final bool parallelMode;
+  final BibleTranslation? primaryTranslation;
+  final BibleTranslation? secondaryTranslation;
+  final String? primaryParallelText;
+  final String? secondaryParallelText;
+  final bool isLxxInNtPrimary;
+  final bool isLxxInNtSecondary;
   final VoidCallback onToggleExpand;
   final VoidCallback onRequestShowInterlinear;
   final ValueChanged<WordToken> onWordTap;
   final VoidCallback onToggleBookmark;
   final VoidCallback onEditNote;
   final VoidCallback onCopyVerse;
+  final VoidCallback onOpenCrossReferences;
+  final ValueChanged<CrossReferenceItem> onTapQuickCrossRef;
+  final VoidCallback onCompareVerse;
   final void Function(String colorKey, {String? selectedFragment}) onApplyHighlight;
   final VoidCallback onClearHighlight;
   final GlobalKey? tourTheologicalPaletteKey;
+  final GlobalKey? tourCrossRefChipKey;
 
   const _ChapterVerseBlock({
     required this.verse,
@@ -918,15 +1358,28 @@ class _ChapterVerseBlock extends StatefulWidget {
     required this.isBookmarked,
     required this.noteText,
     required this.highlight,
+    required this.crossRefCount,
+    required this.topCrossRefs,
+    required this.parallelMode,
+    this.primaryTranslation,
+    this.secondaryTranslation,
+    this.primaryParallelText,
+    this.secondaryParallelText,
+    this.isLxxInNtPrimary = false,
+    this.isLxxInNtSecondary = false,
     required this.onToggleExpand,
     required this.onRequestShowInterlinear,
     required this.onWordTap,
     required this.onToggleBookmark,
     required this.onEditNote,
     required this.onCopyVerse,
+    required this.onOpenCrossReferences,
+    required this.onTapQuickCrossRef,
+    required this.onCompareVerse,
     required this.onApplyHighlight,
     required this.onClearHighlight,
     this.tourTheologicalPaletteKey,
+    this.tourCrossRefChipKey,
   });
 
   @override
@@ -1018,7 +1471,7 @@ class _ChapterVerseBlockState extends State<_ChapterVerseBlock> {
                   ),
                 ),
 
-                // Cuerpo del versículo con resaltado y selección contextual
+                // Cuerpo del versículo (Modo Normal o Vista Paralela Responsiva)
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.translucent,
@@ -1026,7 +1479,12 @@ class _ChapterVerseBlockState extends State<_ChapterVerseBlock> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildVerseRichText(context, theme, isDark, scale, hlColor),
+                        if (widget.parallelMode &&
+                            widget.primaryTranslation != null &&
+                            widget.secondaryTranslation != null)
+                          _buildParallelVerseBody(context, theme, isDark, scale, hlColor)
+                        else
+                          _buildVerseRichText(context, theme, isDark, scale, hlColor),
                         if (hlColor != null ||
                             widget.isBookmarked ||
                             (widget.noteText != null && widget.noteText!.isNotEmpty)) ...[
@@ -1171,6 +1629,173 @@ class _ChapterVerseBlockState extends State<_ChapterVerseBlock> {
     );
   }
 
+  /// Renderiza un bloque de traducción para la Vista Paralela respetando fuentes SIL y RTL/LTR.
+  Widget _buildParallelTextSlot(
+    BuildContext context, {
+    required ThemeData theme,
+    required bool isDark,
+    required double scale,
+    required TheologicalHighlightColor? hlColor,
+    required BibleTranslation translation,
+    required String? text,
+    required bool isPrimarySlot,
+    required bool isLxxInNt,
+  }) {
+    final accentGold = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    final mutedColor = isDark ? const Color(0xFFA89F91) : const Color(0xFF6B5A4B);
+    final isHebrewOriginal = translation.code == 'original' && widget.isHebrew;
+    final isGreekScript =
+        translation.code == 'lxx' || (translation.code == 'original' && !widget.isHebrew);
+
+    Widget textWidget;
+    if (isLxxInNt) {
+      textWidget = Text(
+        'Disponible solo en Antiguo Testamento (39 libros).',
+        style: TextStyle(
+          fontSize: 12.5 * scale,
+          fontStyle: FontStyle.italic,
+          color: mutedColor,
+        ),
+      );
+    } else if (translation.code == 'rv60' && isPrimarySlot) {
+      textWidget = _buildVerseRichText(context, theme, isDark, scale, hlColor);
+    } else if (text == null || text.trim().isEmpty) {
+      textWidget = Text(
+        '— Sin correspondencia directa en ${translation.shortName} —',
+        style: TextStyle(
+          fontSize: 12.5 * scale,
+          fontStyle: FontStyle.italic,
+          color: mutedColor,
+        ),
+      );
+    } else if (isHebrewOriginal || isGreekScript) {
+      textWidget = Directionality(
+        textDirection: isHebrewOriginal ? TextDirection.rtl : TextDirection.ltr,
+        child: Text(
+          text.trim(),
+          textAlign: isHebrewOriginal ? TextAlign.right : TextAlign.left,
+          style: StudyService.instance.originalScriptStyle(
+            isHebrew: isHebrewOriginal,
+            fontSize: isHebrewOriginal ? 19.5 : 17.0,
+            fontWeight: FontWeight.w500,
+            color: theme.colorScheme.onSurface,
+            height: 1.6,
+          ),
+        ),
+      );
+    } else {
+      textWidget = Text(
+        text.trim(),
+        style: theme.textTheme.bodyLarge?.copyWith(
+          fontSize: (isPrimarySlot ? 16.8 : 15.8) * scale,
+          height: 1.56,
+          color: theme.colorScheme.onSurface.withValues(alpha: isPrimarySlot ? 1.0 : 0.92),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 3),
+          child: Text(
+            translation.shortName,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.5,
+              color: accentGold,
+            ),
+          ),
+        ),
+        textWidget,
+      ],
+    );
+  }
+
+  Widget _buildParallelVerseBody(
+    BuildContext context,
+    ThemeData theme,
+    bool isDark,
+    double scale,
+    TheologicalHighlightColor? hlColor,
+  ) {
+    final pTrans = widget.primaryTranslation!;
+    final sTrans = widget.secondaryTranslation!;
+    final isWide = MediaQuery.sizeOf(context).width >= 680;
+
+    final primarySlot = _buildParallelTextSlot(
+      context,
+      theme: theme,
+      isDark: isDark,
+      scale: scale,
+      hlColor: hlColor,
+      translation: pTrans,
+      text: widget.primaryParallelText,
+      isPrimarySlot: true,
+      isLxxInNt: widget.isLxxInNtPrimary,
+    );
+
+    final secondarySlot = _buildParallelTextSlot(
+      context,
+      theme: theme,
+      isDark: isDark,
+      scale: scale,
+      hlColor: hlColor,
+      translation: sTrans,
+      text: widget.secondaryParallelText,
+      isPrimarySlot: false,
+      isLxxInNt: widget.isLxxInNtSecondary,
+    );
+
+    if (isWide) {
+      // Split-Screen 2 columnas sincronizadas (Tablet / Horizontal >= 680dp)
+      final dividerColor = isDark ? const Color(0xFF4A3E34) : const Color(0xFFD5C3A1);
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: primarySlot,
+              ),
+            ),
+            Container(width: 1.0, color: dividerColor),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: secondarySlot,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Teléfono Vertical (< 680dp): Vista sincronizada apilada en Pergamino secundario
+    final secondaryBg = isDark ? const Color(0xFF241D19) : const Color(0xFFEDE4CE);
+    final secondaryBorder = isDark ? const Color(0xFF3D3025) : const Color(0xFFDFCFAF);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        primarySlot,
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: secondaryBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: secondaryBorder, width: 0.9),
+          ),
+          child: secondarySlot,
+        ),
+      ],
+    );
+  }
+
   Widget _buildExpandedPanel(
     BuildContext context,
     ThemeData theme,
@@ -1203,6 +1828,33 @@ class _ChapterVerseBlockState extends State<_ChapterVerseBlock> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                ActionChip(
+                  key: widget.tourCrossRefChipKey,
+                  visualDensity: VisualDensity.compact,
+                  avatar: Icon(
+                    Icons.link_rounded,
+                    size: 16,
+                    color: theme.colorScheme.primary,
+                  ),
+                  label: Text(
+                    widget.crossRefCount > 0
+                        ? 'Referencias (${widget.crossRefCount})'
+                        : 'Referencias',
+                  ),
+                  onPressed: widget.onOpenCrossReferences,
+                ),
+                const SizedBox(width: 8),
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: Icon(
+                    Icons.balance_rounded,
+                    size: 15,
+                    color: theme.colorScheme.primary,
+                  ),
+                  label: const Text('Comparar'),
+                  onPressed: widget.onCompareVerse,
+                ),
+                const SizedBox(width: 8),
                 ActionChip(
                   visualDensity: VisualDensity.compact,
                   avatar: Icon(
@@ -1247,6 +1899,84 @@ class _ChapterVerseBlockState extends State<_ChapterVerseBlock> {
               ],
             ),
           ),
+
+          // 2b. Vista previa condensada de las 3–5 referencias cruzadas más relevantes (TSK)
+          if (widget.topCrossRefs.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF231C17) : const Color(0xFFF1E7D1),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF3E3126) : const Color(0xFFDCC9A5),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.link_rounded, size: 14, color: theme.colorScheme.primary),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Referencias clave (TSK)',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (widget.crossRefCount > widget.topCrossRefs.length)
+                        InkWell(
+                          onTap: widget.onOpenCrossReferences,
+                          child: Text(
+                            'Ver todas (${widget.crossRefCount}) ›',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: widget.topCrossRefs.take(4).map((refItem) {
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => widget.onTapQuickCrossRef(refItem),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF2E251E) : const Color(0xFFFAF4E4),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: refItem.isCrossTestament
+                                  ? theme.colorScheme.primary.withValues(alpha: 0.65)
+                                  : theme.colorScheme.outlineVariant,
+                            ),
+                          ),
+                          child: Text(
+                            refItem.formattedRef,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           // 3. Nota personal del versículo (si existe)
           if (widget.noteText != null && widget.noteText!.isNotEmpty) ...[
@@ -1719,13 +2449,16 @@ class _Empty extends StatelessWidget {
       );
 }
 
-/// Vista enfocada de Versículo Individual (preservada y enriquecida con Fase 3)
+/// Vista enfocada de Versículo Individual (preservada y enriquecida con Fase 3 y Fase 4)
 class _SingleVerseView extends StatefulWidget {
   final Verse verse;
   final bool isHebrew;
   final bool fluentMode;
   final String? verseNote;
   final VerseHighlightItem? highlight;
+  final int crossRefCount;
+  final VoidCallback onOpenCrossReferences;
+  final VoidCallback onCompareVerse;
   final ValueChanged<WordToken> onWordTap;
   final VoidCallback onEditNote;
   final void Function(String colorKey, {String? selectedFragment}) onApplyHighlight;
@@ -1738,6 +2471,9 @@ class _SingleVerseView extends StatefulWidget {
     required this.fluentMode,
     required this.verseNote,
     required this.highlight,
+    required this.crossRefCount,
+    required this.onOpenCrossReferences,
+    required this.onCompareVerse,
     required this.onWordTap,
     required this.onEditNote,
     required this.onApplyHighlight,
@@ -1839,6 +2575,29 @@ class _SingleVerseViewState extends State<_SingleVerseView> {
                     activeColorKey: widget.highlight?.colorKey,
                     onSelectColor: (key) => widget.onApplyHighlight(key),
                     onClear: widget.highlight != null ? widget.onClearHighlight : null,
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        avatar: Icon(Icons.link_rounded, size: 16, color: theme.colorScheme.primary),
+                        label: Text(
+                          widget.crossRefCount > 0
+                              ? 'Referencias (${widget.crossRefCount})'
+                              : 'Referencias',
+                        ),
+                        onPressed: widget.onOpenCrossReferences,
+                      ),
+                      ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        avatar: Icon(Icons.balance_rounded, size: 15, color: theme.colorScheme.primary),
+                        label: const Text('Comparar traducciones'),
+                        onPressed: widget.onCompareVerse,
+                      ),
+                    ],
                   ),
                 ],
               ),

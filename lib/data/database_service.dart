@@ -843,4 +843,250 @@ class DatabaseService {
     ''', [authorId]);
     return rows.map((r) => BookSummary.fromMap(r)).toList();
   }
+
+  // -------------------------------------------------------------------------
+  // FASE 4 (v1.4.5): REFERENCIAS CRUZADAS (TSK) Y VISTAS PARALELAS
+  // -------------------------------------------------------------------------
+
+  List<BibleTranslation>? _cachedTranslations;
+
+  /// Consulta las referencias cruzadas TSK de un versículo ordenadas por relevancia (`votes DESC`),
+  /// hidratadas con la vista previa RV1960 del versículo destino mediante LEFT JOIN indexado.
+  Future<List<CrossReferenceItem>> getCrossReferencesForVerse(
+    int verseId, {
+    int limit = 40,
+    String? testamentFilter, // null/'all', 'ot', 'nt', 'at_nt'
+    bool onlyHighRelevance = false,
+  }) async {
+    await initialize();
+    if (_memoryMode) return const [];
+    final db = _db!;
+    try {
+      final whereClauses = <String>['cr.from_verse_id = ?'];
+      final args = <Object?>[verseId];
+
+      if (testamentFilter == 'ot') {
+        whereClauses.add('tb.testament = 1');
+      } else if (testamentFilter == 'nt') {
+        whereClauses.add('tb.testament = 2');
+      } else if (testamentFilter == 'at_nt') {
+        whereClauses.add("cr.relation_scope = 'at_nt'");
+      }
+
+      if (onlyHighRelevance) {
+        whereClauses.add('cr.votes >= 5');
+      }
+
+      args.add(limit);
+
+      final rows = await db.rawQuery('''
+        SELECT
+          cr.id,
+          cr.from_verse_id,
+          cr.to_book_id,
+          cr.to_chapter,
+          cr.to_verse_start,
+          cr.to_verse_end,
+          cr.votes,
+          cr.relation_scope,
+          tv.translation AS preview_text,
+          tb.testament AS to_testament
+        FROM cross_references cr
+        LEFT JOIN verses tv
+          ON tv.book_id = cr.to_book_id
+         AND tv.chapter = cr.to_chapter
+         AND tv.verse = cr.to_verse_start
+        LEFT JOIN books tb
+          ON tb.id = cr.to_book_id
+        WHERE ${whereClauses.join(' AND ')}
+        ORDER BY cr.votes DESC, cr.id ASC
+        LIMIT ?
+      ''', args);
+
+      return rows.map((r) => CrossReferenceItem.fromMap(r)).toList();
+    } catch (e) {
+      if (kDebugMode) debugPrint('[DatabaseService] Error getCrossReferencesForVerse: $e');
+      return const [];
+    }
+  }
+
+  /// Retorna en un solo GROUP BY cuántas referencias cruzadas tiene cada versículo del capítulo (< 3 ms).
+  Future<Map<int, int>> getCrossReferenceCountsForChapter(String bookId, int chapter) async {
+    await initialize();
+    if (_memoryMode) return const {};
+    final db = _db!;
+    try {
+      final rows = await db.rawQuery('''
+        SELECT v.verse AS verse_num, COUNT(cr.id) AS cnt
+        FROM verses v
+        JOIN cross_references cr ON cr.from_verse_id = v.id
+        WHERE v.book_id = ? AND v.chapter = ?
+        GROUP BY v.verse
+      ''', [bookId, chapter]);
+
+      final map = <int, int>{};
+      for (final r in rows) {
+        final vNum = (r['verse_num'] as num?)?.toInt();
+        final cnt = (r['cnt'] as num?)?.toInt() ?? 0;
+        if (vNum != null && cnt > 0) {
+          map[vNum] = cnt;
+        }
+      }
+      return map;
+    } catch (e) {
+      if (kDebugMode) debugPrint('[DatabaseService] Error getCrossReferenceCountsForChapter: $e');
+      return const {};
+    }
+  }
+
+  /// Carga un rango continuo de versículos (`startVerse..endVerse`) con todos sus tokens interlineales.
+  Future<List<Verse>> getVerseRange(
+    String bookId,
+    int chapter,
+    int startVerse,
+    int endVerse,
+  ) async {
+    await initialize();
+    final safeEnd = endVerse < startVerse ? startVerse : endVerse;
+    if (_memoryMode) {
+      final list = _memVerses
+          .where((v) =>
+              v.bookId == bookId &&
+              v.chapter == chapter &&
+              v.verse >= startVerse &&
+              v.verse <= safeEnd)
+          .toList()
+        ..sort((a, b) => a.verse.compareTo(b.verse));
+      return list;
+    }
+
+    final db = _db!;
+    final vRows = await db.query(
+      'verses',
+      where: 'book_id = ? AND chapter = ? AND verse >= ? AND verse <= ?',
+      whereArgs: [bookId, chapter, startVerse, safeEnd],
+      orderBy: 'verse ASC',
+    );
+    if (vRows.isEmpty) return const [];
+
+    final verseIds = vRows.map((r) => r['id'] as int).toList();
+    final placeholders = List.filled(verseIds.length, '?').join(',');
+    final wRows = await db.rawQuery(
+      'SELECT id, verse_id, position, strong_code, language, lemma, surface, parsing, translation '
+      'FROM words WHERE verse_id IN ($placeholders) ORDER BY verse_id ASC, position ASC',
+      verseIds,
+    );
+
+    final Map<int, List<WordToken>> wordsByVerse = {};
+    for (final w in wRows) {
+      final token = WordToken.fromMap(w);
+      wordsByVerse.putIfAbsent(token.verseId, () => <WordToken>[]).add(token);
+    }
+
+    return vRows.map((vm) {
+      final vid = vm['id'] as int;
+      return Verse(
+        id: vid,
+        bookId: (vm['book_id'] as String?) ?? '',
+        chapter: (vm['chapter'] as int?) ?? 0,
+        verse: (vm['verse'] as int?) ?? 0,
+        translation: (vm['translation'] as String?) ?? '',
+        words: wordsByVerse[vid] ?? const <WordToken>[],
+      );
+    }).toList();
+  }
+
+  /// Retorna el catálogo completo de traducciones disponibles (9 capas ordenadas).
+  Future<List<BibleTranslation>> getAvailableTranslations() async {
+    if (_cachedTranslations != null) return _cachedTranslations!;
+    await initialize();
+    if (_memoryMode) {
+      _cachedTranslations = BibleTranslation.defaultCatalog;
+      return _cachedTranslations!;
+    }
+    final db = _db!;
+    try {
+      final rows = await db.query('translations', orderBy: 'sort_order ASC');
+      if (rows.isEmpty) {
+        _cachedTranslations = BibleTranslation.defaultCatalog;
+      } else {
+        _cachedTranslations = rows.map((r) => BibleTranslation.fromMap(r)).toList();
+      }
+      return _cachedTranslations!;
+    } catch (_) {
+      _cachedTranslations = BibleTranslation.defaultCatalog;
+      return _cachedTranslations!;
+    }
+  }
+
+  /// Carga en bloque los textos de una traducción física para todo un capítulo (`verseNumber -> text`).
+  /// Si `translationCode` es virtual (`rv60`, `literal`, `original`), retorna mapa vacío porque se construyen desde `Verse`.
+  Future<Map<int, String>> getChapterTranslationTexts(
+    String bookId,
+    int chapter,
+    String translationCode,
+  ) async {
+    if (translationCode == 'rv60' ||
+        translationCode == 'literal' ||
+        translationCode == 'original') {
+      return const {};
+    }
+    await initialize();
+    if (_memoryMode) return const {};
+    final db = _db!;
+    try {
+      final rows = await db.rawQuery('''
+        SELECT v.verse AS verse_num, vt.text AS trans_text
+        FROM verses v
+        JOIN verse_translations vt ON vt.verse_id = v.id
+        WHERE v.book_id = ? AND v.chapter = ? AND vt.translation_code = ?
+        ORDER BY v.verse ASC
+      ''', [bookId, chapter, translationCode]);
+
+      final result = <int, String>{};
+      for (final r in rows) {
+        final vNum = (r['verse_num'] as num?)?.toInt();
+        final txt = (r['trans_text'] as String?) ?? '';
+        if (vNum != null && txt.isNotEmpty) {
+          result[vNum] = txt;
+        }
+      }
+      return result;
+    } catch (e) {
+      if (kDebugMode) debugPrint('[DatabaseService] Error getChapterTranslationTexts: $e');
+      return const {};
+    }
+  }
+
+  /// Carga todas las traducciones disponibles para un versículo individual (para `ParallelCompareSheet`).
+  Future<ParallelVerseBundle> getParallelVerseBundle(Verse verse) async {
+    await initialize();
+    final texts = <String, String>{
+      'rv60': verse.translation,
+      'literal': ParallelVerseBundle.buildLiteralText(verse),
+      'original': ParallelVerseBundle.buildOriginalText(verse),
+    };
+    if (_memoryMode) {
+      return ParallelVerseBundle(baseVerse: verse, texts: texts);
+    }
+    final db = _db!;
+    try {
+      final rows = await db.query(
+        'verse_translations',
+        columns: ['translation_code', 'text'],
+        where: 'verse_id = ?',
+        whereArgs: [verse.id],
+      );
+      for (final r in rows) {
+        final code = (r['translation_code'] as String?) ?? '';
+        final txt = (r['text'] as String?) ?? '';
+        if (code.isNotEmpty && txt.isNotEmpty) {
+          texts[code] = txt;
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('[DatabaseService] Error getParallelVerseBundle: $e');
+    }
+    return ParallelVerseBundle(baseVerse: verse, texts: texts);
+  }
 }
