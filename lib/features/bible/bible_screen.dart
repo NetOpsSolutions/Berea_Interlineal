@@ -657,7 +657,11 @@ class BibleScreenState extends State<BibleScreen> {
 
   Future<void> _copyVerseToClipboard(Verse v) async {
     final ref = '${BookCatalog.nameById(v.bookId)} ${v.chapter}:${v.verse}';
-    await Clipboard.setData(ClipboardData(text: '«${v.translation}» — $ref (RV1960)'));
+    await Clipboard.setData(
+      ClipboardData(
+        text: '«${v.translation}»\n*$ref (RV1960)*\n*_— Berea Interlineal (Hechos 17:11)_*',
+      ),
+    );
     if (!mounted) return;
     AppSnackBar.show(
       context,
@@ -3490,24 +3494,24 @@ class _WordDetailSheetState extends State<WordDetailSheet> {
     final parsed = ParsingDecoder.decode(w.parsing, w.language);
 
     final sb = StringBuffer();
-    sb.writeln('Estudio Léxico ($langLabel $strongRef)');
-    sb.writeln('Palabra: ${w.surface} (${w.translation})');
+    sb.writeln('*🔤 Estudio Léxico ($langLabel $strongRef)*');
+    sb.writeln('*Palabra:* ${w.surface} (${w.translation})');
     if (w.lemma.trim().isNotEmpty) {
-      sb.writeln('Lema: ${w.lemma}');
+      sb.writeln('*Lema:* ${w.lemma}');
     }
     if (_entry != null && _entry!.pronunciation.trim().isNotEmpty) {
-      sb.writeln('Pronunciación: ${_entry!.pronunciation.trim()}');
+      sb.writeln('*Pronunciación:* ${_entry!.pronunciation.trim()}');
     }
     if (w.parsing.trim().isNotEmpty) {
-      sb.writeln('Morfología: ${w.parsing} — $parsed');
+      sb.writeln('*Morfología:* ${w.parsing} — $parsed');
     }
     if (_entry != null && _entry!.definition.trim().isNotEmpty) {
-      sb.writeln('\nDefinición Strong:\n${_entry!.definition.trim()}');
+      sb.writeln('\n*📖 Definición Strong:*\n${_entry!.definition.trim()}');
     }
     if (_entry != null && _entry!.rvDefinition.trim().isNotEmpty) {
-      sb.writeln('\nTraducción RV:\n${_entry!.rvDefinition.trim()}');
+      sb.writeln('\n*📜 Traducción RV:*\n${_entry!.rvDefinition.trim()}');
     }
-    sb.writeln('\n— Berea Interlineal (Hechos 17:11)');
+    sb.writeln('\n*_— Berea Interlineal (Hechos 17:11)_*');
 
     await Clipboard.setData(ClipboardData(text: sb.toString().trim()));
     if (!mounted) return;

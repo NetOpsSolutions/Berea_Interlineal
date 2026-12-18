@@ -419,9 +419,10 @@ void main() {
         practicalApplication: 'Vivir por fe.',
       );
       final sumText = BookSummarySheet.formatSummaryForCopy(summary);
-      expect(sumText, contains('Romanos'));
-      expect(sumText, contains('Romanos 1:16-17'));
-      expect(sumText, contains('Berea Interlineal'));
+      expect(sumText, contains('*📜 Resumen Bíblico: Romanos*'));
+      expect(sumText, contains('*👤 Autor:* Pablo'));
+      expect(sumText, contains('*📖 Versículo Clave:* Romanos 1:16-17'));
+      expect(sumText, contains('*_— Berea Interlineal (Hechos 17:11)_*'));
 
       const author = BiblicalAuthor(
         authorId: 32,
@@ -431,13 +432,14 @@ void main() {
         era: 'Siglo I d.C.',
         occupation: 'Apóstol',
         callingVerse: 'Hechos 9:1-16',
-        biography: 'Saulo de Tarso transformado camino a Damasco.',
+        biography: '◆ Conversión y llamamiento\nSaulo de Tarso transformado camino a Damasco.',
       );
       final authText = AuthorDetailScreen.formatAuthorForCopy(author, const [summary]);
-      expect(authText, contains('Pablo'));
+      expect(authText, contains('*👤 Biografía Bíblica: Pablo*'));
+      expect(authText, contains('*◆ Conversión y llamamiento*'));
       expect(authText, contains('G3972'));
-      expect(authText, contains('Hechos 9:1-16'));
-      expect(authText, contains('Romanos'));
+      expect(authText, contains('*📖 Versículo clave:* Hechos 9:1-16'));
+      expect(authText, contains('*_— Berea Interlineal (Hechos 17:11)_*'));
 
       const entry = StrongEntry(
         language: 'greek',
@@ -459,10 +461,10 @@ void main() {
         ),
       ];
       final strongText = StrongDetailScreen.formatStrongEntryForCopy(entry, occ);
-      expect(strongText, contains('#G3056'));
-      expect(strongText, contains('λόγος'));
+      expect(strongText, contains('*🔤 Diccionario Strong (Griego #G3056)*'));
+      expect(strongText, contains('*Lema:* λόγος'));
       expect(strongText, contains('Juan (40)'));
-      expect(strongText, contains('Berea Interlineal'));
+      expect(strongText, contains('*_— Berea Interlineal (Hechos 17:11)_*'));
     });
   });
 }

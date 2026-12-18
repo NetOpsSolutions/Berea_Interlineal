@@ -375,16 +375,17 @@ class _ParallelCompareSheetState extends State<ParallelCompareSheet> {
     final bundle = _bundle;
     if (bundle == null) return;
     final active = _activeTranslations();
-    final sb = StringBuffer('Comparativa Bíblica — $_verseRef\n');
-    sb.writeln('=' * 36);
+    final sb = StringBuffer('*⚖️ Comparativa Bíblica — $_verseRef*\n');
+    sb.writeln('━━━━━━━━━━━━━━━━━━━━━━');
     for (final t in active) {
       final txt = bundle.textFor(t.code);
       if (txt != null && txt.trim().isNotEmpty) {
-        sb.writeln('[${t.shortName}] ${t.name}:');
+        sb.writeln('*[${t.shortName}] ${t.name}:*');
         sb.writeln(txt.trim());
         sb.writeln();
       }
     }
+    sb.writeln('*_— Berea Interlineal (Hechos 17:11)_*');
     await Clipboard.setData(ClipboardData(text: sb.toString().trim()));
     if (!mounted) return;
     AppSnackBar.show(

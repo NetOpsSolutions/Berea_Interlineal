@@ -74,17 +74,17 @@ class BookSummarySheet extends StatelessWidget {
         chCount != null ? '$testLabel • $chCount capítulos' : testLabel;
 
     final sb = StringBuffer();
-    sb.writeln('📜 Resumen Bíblico: ${summary.bookName}');
-    sb.writeln('$headerMeta • ${summary.category}');
+    sb.writeln('*📜 Resumen Bíblico: ${summary.bookName}*');
+    sb.writeln('_$headerMeta • ${summary.category}_');
     sb.writeln('━━━━━━━━━━━━━━━━━━━━━━');
-    sb.writeln('👤 Autor: ${summary.authorName}');
-    sb.writeln('📅 Fecha: ${summary.dateWritten}');
-    sb.writeln('🎯 Destinatarios: ${summary.recipients}');
-    sb.writeln('\n🏛️ Contexto Histórico:\n${summary.historicalContext.trim()}');
-    sb.writeln('\n⭐ Temas Centrales:\n${summary.keyThemes.trim()}');
-    sb.writeln('\n📖 Versículo Clave: ${summary.keyVerseRef}');
-    sb.writeln('\n🌱 Aplicación Práctica:\n${summary.practicalApplication.trim()}');
-    sb.writeln('\n— Berea Interlineal (Hechos 17:11)');
+    sb.writeln('*👤 Autor:* ${summary.authorName}');
+    sb.writeln('*📅 Fecha:* ${summary.dateWritten}');
+    sb.writeln('*🎯 Destinatarios:* ${summary.recipients}');
+    sb.writeln('\n*🏛️ Contexto Histórico:*\n${summary.historicalContext.trim()}');
+    sb.writeln('\n*⭐ Temas Centrales:*\n${summary.keyThemes.trim()}');
+    sb.writeln('\n*📖 Versículo Clave:* ${summary.keyVerseRef}');
+    sb.writeln('\n*🌱 Aplicación Práctica:*\n${summary.practicalApplication.trim()}');
+    sb.writeln('\n*_— Berea Interlineal (Hechos 17:11)_*');
     return sb.toString().trim();
   }
 
@@ -540,7 +540,7 @@ class BookSummarySheet extends StatelessWidget {
                 tooltip: 'Copiar sección',
                 onPressed: () => _copyText(
                   context,
-                  '${summary.bookName} — $title\n\n${content.trim()}\n\n— Berea Interlineal',
+                  '*${summary.bookName} — $title*\n\n${content.trim()}\n\n*_— Berea Interlineal (Hechos 17:11)_*',
                   'Sección «$title» copiada',
                 ),
               ),

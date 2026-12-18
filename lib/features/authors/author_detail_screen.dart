@@ -28,21 +28,32 @@ class AuthorDetailScreen extends StatefulWidget {
         author.strongCode != null && author.strongCode!.trim().isNotEmpty
             ? ' (${author.strongCode})'
             : '';
-    sb.writeln('👤 Biografía Bíblica: ${author.nameEs}');
+    sb.writeln('*👤 Biografía Bíblica: ${author.nameEs}*');
     if (author.nameOriginal.trim().isNotEmpty) {
-      sb.writeln('Nombre original: ${author.nameOriginal}$strongPart');
+      sb.writeln('*Nombre original:* ${author.nameOriginal}$strongPart');
     }
     sb.writeln('━━━━━━━━━━━━━━━━━━━━━━');
-    sb.writeln('⏳ Época: ${author.era}');
-    sb.writeln('💼 Ocupación: ${author.occupation}');
+    sb.writeln('*⏳ Época:* ${author.era}');
+    sb.writeln('*💼 Ocupación:* ${author.occupation}');
     if (author.callingVerse.trim().isNotEmpty) {
-      sb.writeln('📖 Versículo clave: ${author.callingVerse}');
+      sb.writeln('*📖 Versículo clave:* ${author.callingVerse}');
     }
     if (books.isNotEmpty) {
-      sb.writeln('📜 Libros redactados: ${books.map((b) => b.bookName).join(', ')}');
+      sb.writeln('*📜 Libros redactados:* ${books.map((b) => b.bookName).join(', ')}');
     }
-    sb.writeln('\n${author.biography.trim()}');
-    sb.writeln('\n— Berea Interlineal (Hechos 17:11)');
+    final formattedBio = author.biography
+        .trim()
+        .split('\n')
+        .map((line) {
+          final t = line.trim();
+          if (t.startsWith('◆ ')) {
+            return '*$t*';
+          }
+          return line;
+        })
+        .join('\n');
+    sb.writeln('\n$formattedBio');
+    sb.writeln('\n*_— Berea Interlineal (Hechos 17:11)_*');
     return sb.toString().trim();
   }
 
@@ -541,7 +552,7 @@ class _AuthorDetailScreenState extends State<AuthorDetailScreen> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(6),
                         onTap: () => _copyText(
-                          '${widget.author.nameEs} — $heading\n\n$body\n\n— Berea Interlineal',
+                          '*${widget.author.nameEs} — $heading*\n\n$body\n\n*_— Berea Interlineal (Hechos 17:11)_*',
                           'Sección «$heading» copiada',
                         ),
                         child: Padding(

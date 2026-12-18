@@ -31,23 +31,23 @@ class StrongDetailScreen extends StatefulWidget {
     final langLabel = isHebrew ? 'Hebreo' : 'Griego';
 
     final sb = StringBuffer();
-    sb.writeln('🔤 Diccionario Strong ($langLabel #$prefix${entry.code})');
-    sb.writeln('Lema: ${entry.lemma}');
+    sb.writeln('*🔤 Diccionario Strong ($langLabel #$prefix${entry.code})*');
+    sb.writeln('*Lema:* ${entry.lemma}');
     if (entry.pronunciation.trim().isNotEmpty) {
-      sb.writeln('Pronunciación: ${entry.pronunciation.trim()}');
+      sb.writeln('*Pronunciación:* ${entry.pronunciation.trim()}');
     }
     sb.writeln('━━━━━━━━━━━━━━━━━━━━━━');
     if (entry.derivation.trim().isNotEmpty) {
-      sb.writeln('🌱 Derivación:\n${entry.derivation.trim()}');
+      sb.writeln('*🌱 Derivación:*\n${entry.derivation.trim()}');
     }
     if (entry.definition.trim().isNotEmpty) {
-      sb.writeln('\n📖 Definición Strong:\n${entry.definition.trim()}');
+      sb.writeln('\n*📖 Definición Strong:*\n${entry.definition.trim()}');
     }
     if (entry.rvDefinition.trim().isNotEmpty) {
-      sb.writeln('\n📜 Definición en RV:\n${entry.rvDefinition.trim()}');
+      sb.writeln('\n*📜 Definición en RV:*\n${entry.rvDefinition.trim()}');
     }
     if (entry.stepbible.trim().isNotEmpty) {
-      sb.writeln('\n🎓 Léxico STEPBible:\n${entry.stepbible.trim()}');
+      sb.writeln('\n*🎓 Léxico STEPBible:*\n${entry.stepbible.trim()}');
     }
     if (occurrences.isNotEmpty) {
       final totalOcc = occurrences.fold<int>(0, (sum, o) => sum + o.occurrences);
@@ -57,10 +57,10 @@ class StrongDetailScreen extends StatefulWidget {
           .take(6)
           .map((o) => '${BookCatalog.nameById(o.bookId)} (${o.occurrences})')
           .join(', ');
-      sb.writeln('\n📚 Concordancia: $totalOcc apariciones en ${occurrences.length} libros');
-      sb.writeln('Libros principales: $topBooks');
+      sb.writeln('\n*📚 Concordancia:* $totalOcc apariciones en ${occurrences.length} libros');
+      sb.writeln('*Libros principales:* $topBooks');
     }
-    sb.writeln('\n— Berea Interlineal (Hechos 17:11)');
+    sb.writeln('\n*_— Berea Interlineal (Hechos 17:11)_*');
     return sb.toString().trim();
   }
 

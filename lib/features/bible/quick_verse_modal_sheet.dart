@@ -191,7 +191,9 @@ class _QuickVerseModalSheetState extends State<QuickVerseModalSheet> {
         ? '«${_verses.first.translation}»'
         : _verses.map((v) => '${v.verse}. ${v.translation}').join('\n');
     await Clipboard.setData(
-      ClipboardData(text: '$body\n— $displayTitle (RV1960) • Berea Interlineal'),
+      ClipboardData(
+        text: '$body\n*$displayTitle (RV1960)*\n*_— Berea Interlineal (Hechos 17:11)_*',
+      ),
     );
     if (!mounted) return;
     AppSnackBar.show(
