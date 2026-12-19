@@ -125,7 +125,7 @@ def main():
     total_words = c.fetchone()[0]
     print(f"   • Total de palabras interlineales: {total_words}")
 
-    # 5. Auditoría Fase 4 (v1.4.5): Referencias Cruzadas (TSK)
+    # 5. Auditoría Fase 4 (v1.5.0): Referencias Cruzadas (TSK)
     print("5. Auditoría Fase 4 — Referencias Cruzadas (TSK):")
     c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='cross_references'")
     if not c.fetchone():
@@ -149,7 +149,7 @@ def main():
         if orphans_from > 0 or orphans_to > 0:
             errors.append(f"Referencias huérfanas detectadas: origen={orphans_from}, destino={orphans_to}")
 
-    # 6. Auditoría Fase 4 (v1.4.5): Traducciones Paralelas (9 capas)
+    # 6. Auditoría Fase 4 (v1.5.0): Traducciones Paralelas (9 capas)
     print("6. Auditoría Fase 4 — Catálogo y Textos de Traducciones Paralelas:")
     c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='translations'")
     if not c.fetchone():

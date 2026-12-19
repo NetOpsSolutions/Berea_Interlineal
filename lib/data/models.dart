@@ -304,7 +304,7 @@ class BookSummary {
 }
 
 // ---------------------------------------------------------------------------
-// FASE 4 (v1.4.5): Referencias Cruzadas (TSK) y Vistas Paralelas
+// FASE 4 (v1.5.0): Referencias Cruzadas (TSK) y Vistas Paralelas
 // ---------------------------------------------------------------------------
 
 class CrossReferenceItem {

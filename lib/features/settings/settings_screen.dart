@@ -728,7 +728,7 @@ class SettingsScreenState extends State<SettingsScreen> {
           ),
         ];
 
-      case '1.4.5':
+      case '1.5.0':
       default:
         return const [
           _VersionFeatureItem(
@@ -758,7 +758,7 @@ class SettingsScreenState extends State<SettingsScreen> {
           ),
           _VersionFeatureItem(
             icon: Icons.explore_rounded,
-            title: 'Guía de Uso Interactiva v1.4.5',
+            title: 'Guía de Uso Interactiva v1.5.0',
             desc: 'Recorrido renovado destacando Vista Paralela y Referencias Cruzadas TSK junto con todo el ecosistema exegético de Berea.',
           ),
         ];

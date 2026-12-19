@@ -326,7 +326,7 @@ void main() {
     final guidePos = tester.getCenter(find.text('Ver guía de uso'));
     expect(guidePos.dy, greaterThan(welcomePos.dy));
 
-    // Iniciar manualmente la guía visual interactiva integral v1.4.5 (8 pasos)
+    // Iniciar manualmente la guía visual interactiva integral v1.5.0 (8 pasos)
     await tester.tap(find.text('Ver guía de uso'));
     await tester.pump(const Duration(milliseconds: 500));
 

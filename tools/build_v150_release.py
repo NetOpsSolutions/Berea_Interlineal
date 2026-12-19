@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-tools/build_v145_release.py
+tools/build_v150_release.py
 
-Compila los 4 APKs oficiales de producción para Berea Interlineal v1.4.5 (Fase 4):
-  - berea_interlineal_1.4.5_arm64-v8a.apk
-  - berea_interlineal_1.4.5_armeabi-v7a.apk
-  - berea_interlineal_1.4.5_x86_64.apk
-  - berea_interlineal_1.4.5_universal.apk
+Compila los 4 APKs oficiales de producción para Berea Interlineal v1.5.0 (Fase 4):
+  - berea_interlineal_1.5.0_arm64-v8a.apk
+  - berea_interlineal_1.5.0_armeabi-v7a.apk
+  - berea_interlineal_1.5.0_x86_64.apk
+  - berea_interlineal_1.5.0_universal.apk
 
 Verifica criptográficamente la firma oficial (CN=NetOps Solutions, SHA-256 72a99b196f45...7d78)
 mediante `apksigner verify --print-certs`, genera `checksums.txt` y guarda `RELEASE_NOTES.md`
-en `release_builds/v1.4.5/`.
+en `release_builds/v1.5.0/`.
 """
 
 import hashlib
@@ -22,19 +22,19 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "1.4.5"
+VERSION = "1.5.0"
 OUTPUT_DIR = ROOT / "release_builds" / f"v{VERSION}"
 FLUTTER_APK_DIR = ROOT / "build" / "app" / "outputs" / "flutter-apk"
 EXPECTED_SHA256_PREFIX = "72a99b196f45"
 
-RELEASE_NOTES_CONTENT = """# 🔍 Berea Interlineal v1.4.5 — Edición Exegética Avanzada (Fase 4)
+RELEASE_NOTES_CONTENT = """# 🔍 Berea Interlineal v1.5.0 — Edición Exegética Avanzada (Fase 4)
 
 > **ESTADO DE PUBLICACIÓN**: **BORRADOR PRIVADO (DRAFT)**.  
 > Esta versión está en etapa de validación y auditoría técnica. Gracias al atributo `draft: true`, **no dispara notificaciones OTA automáticas** a los usuarios en producción hasta su publicación oficial.
 
 ---
 
-## 🔍 Novedades Principales de la Versión 1.4.5 (Fase 4)
+## 🔍 Novedades Principales de la Versión 1.5.0 (Fase 4)
 
 ### 🔗 1. Referencias Cruzadas TSK (~344.742 Vínculos 100% Offline)
 * Integración completa del clásico *Treasury of Scripture Knowledge (TSK / OpenBible.info)* indexada en SQLite con consultas en `< 3 ms` y **0 referencias huérfanas**.
@@ -65,8 +65,8 @@ Contrasta sin conexión y con fuentes 100% legales y de dominio público / licen
 ### 🧭 4. Mejoras de Experiencia de Estudio, Reanudación y Copiado
 * **Vista Paralela Inteligente**: Bloqueo visual e intercambio automático para impedir seleccionar la misma traducción en ambos lados simultáneamente.
 * **Reanudación Automática de Lectura**: Al cerrar y volver a abrir la aplicación, Berea retorna exactamente al último libro, capítulo y versículo en el que te encontrabas.
-* **Selección y Copiado Formateado**: Habilitada la selección libre de texto (`SelectionArea`) y botones de copiado rápido con referencias (listo para compartir por mensaje) en **Resúmenes de los 66 Libros**, **Biografías de Escritores**, **Diccionario Strong** (con concordancia), **Detalle de Palabra** y **Vista Rápida**.
-* **Guía Interactiva Renovada v1.4.5**: Recorrido guiado actualizado destacando Vista Paralela y Referencias Cruzadas TSK junto a la Enciclopedia y Diccionario Strong, con 100% de preservación de `logos_user_data.db`.
+* **Selección y Copiado Formateado (Estilo WhatsApp)**: Habilitada la selección libre de texto (`SelectionArea`) y botones de copiado rápido con formato WhatsApp (`*negrita*` en títulos y sello `*_— Berea Interlineal (Hechos 17:11)_*`) en **Resúmenes de los 66 Libros**, **Biografías de Escritores**, **Diccionario Strong** (con concordancia), **Detalle de Palabra**, **Comparador** y **Vista Rápida**.
+* **Guía Interactiva Renovada v1.5.0**: Recorrido guiado actualizado destacando Vista Paralela y Referencias Cruzadas TSK junto a la Enciclopedia y Diccionario Strong, con 100% de preservación de `logos_user_data.db`.
 
 ---
 

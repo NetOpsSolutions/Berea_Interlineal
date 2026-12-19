@@ -845,7 +845,7 @@ class DatabaseService {
   }
 
   // -------------------------------------------------------------------------
-  // FASE 4 (v1.4.5): REFERENCIAS CRUZADAS (TSK) Y VISTAS PARALELAS
+  // FASE 4 (v1.5.0): REFERENCIAS CRUZADAS (TSK) Y VISTAS PARALELAS
   // -------------------------------------------------------------------------
 
   List<BibleTranslation>? _cachedTranslations;

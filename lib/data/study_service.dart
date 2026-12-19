@@ -1004,7 +1004,7 @@ class StudyService extends ChangeNotifier {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Preferencias de Vista Paralela y Comparativa (Fase 4 — v1.4.5)
+  // Preferencias de Vista Paralela y Comparativa (Fase 4 — v1.5.0)
   // ─────────────────────────────────────────────────────────────────────────
 
   Future<void> setParallelModeEnabled(bool value) async {

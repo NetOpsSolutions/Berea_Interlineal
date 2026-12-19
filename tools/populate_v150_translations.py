@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-tools/populate_v145_translations.py
+tools/populate_v150_translations.py
 
 Puebla el catálogo `translations` (9 capas comparables) y la tabla `verse_translations`
 en `assets/data/logos_k_logos.db` con las 6 traducciones históricas y libres (100% legales y offline):

@@ -15,7 +15,7 @@ import 'package:berea_interlineal/features/summaries/book_summary_sheet.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('v1.4.5 Fase 4 — Modelos TSK y Traducciones Paralelas', () {
+  group('v1.5.0 Fase 4 — Modelos TSK y Traducciones Paralelas', () {
     test('CrossReferenceItem formatea versículos individuales y rangos correctamente', () {
       final single = CrossReferenceItem.fromMap({
         'id': 1,
@@ -140,7 +140,7 @@ void main() {
     });
   });
 
-  group('v1.4.5 Fase 4 — StudyService Preferencias Paralelas y Tour', () {
+  group('v1.5.0 Fase 4 — StudyService Preferencias Paralelas y Tour', () {
     test('StudyService gestiona estado paralelo, intercambio y filtro de comparador', () async {
       SharedPreferences.setMockInitialValues({});
       await StudyService.instance.initialize();
@@ -175,7 +175,7 @@ void main() {
       await StudyService.instance.setCompareSelectedCodes(StudyService.defaultCompareCodes);
     });
 
-    test('TourStepsFactory v1.4.5 destaca Vista Paralela y Referencias Cruzadas TSK', () {
+    test('TourStepsFactory v1.5.0 destaca Vista Paralela y Referencias Cruzadas TSK', () {
       final kBible = GlobalKey();
       final kSearch = GlobalKey();
       final kDict = GlobalKey();
@@ -185,7 +185,7 @@ void main() {
       final kXref = GlobalKey();
 
       final steps = TourStepsFactory.getStepsForVersion(
-        version: '1.4.5',
+        version: '1.5.0',
         bibleKey: kBible,
         searchBarKey: kSearch,
         dictionaryControlsKey: kDict,
@@ -196,11 +196,11 @@ void main() {
       );
 
       expect(steps.length, equals(8));
-      expect(steps[0].badge, equals('NOVEDAD v1.4.5'));
+      expect(steps[0].badge, equals('NOVEDAD v1.5.0'));
       expect(steps[0].title, contains('Vista Paralela'));
       expect(steps[0].targetKeyResolver(), equals(kParallel));
 
-      expect(steps[1].badge, equals('NOVEDAD v1.4.5'));
+      expect(steps[1].badge, equals('NOVEDAD v1.5.0'));
       expect(steps[1].title, contains('Referencias Cruzadas'));
       expect(steps[1].targetKeyResolver(), equals(kXref));
 
@@ -212,7 +212,7 @@ void main() {
     });
   });
 
-  group('v1.4.5 Fase 4 — Pruebas de Widgets UI', () {
+  group('v1.5.0 Fase 4 — Pruebas de Widgets UI', () {
     testWidgets('TranslationPickerSheet agrupa las 9 traducciones y retorna la elegida',
         (tester) async {
       String? picked;

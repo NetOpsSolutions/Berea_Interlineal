@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-tools/populate_v145_cross_references.py
+tools/populate_v150_cross_references.py
 
 Descarga/lee el dataset abierto de OpenBible.info (derivado del Treasury of Scripture Knowledge - TSK),
 mapea las abreviaturas OSIS a los 66 book_id canónicos de Berea Interlineal, valida el 100% contra

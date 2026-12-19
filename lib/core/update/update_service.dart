@@ -25,7 +25,7 @@ class UpdateService extends ChangeNotifier {
 
   static const String githubOwner = 'NetOpsSolutions';
   static const String githubRepo = 'Berea_Interlineal';
-  static const String fallbackVersion = '1.4.5';
+  static const String fallbackVersion = '1.5.0';
   static const int fallbackBuildNumber = 11;
 
   /// Token opcional de GitHub para repositorios privados o rate limits ampliados.
@@ -716,43 +716,43 @@ class UpdateService extends ChangeNotifier {
 
     final assets = [
       const ReleaseApkAsset(
-        fileName: 'berea_interlineal_1.4.5_arm64-v8a.apk',
-        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.5/berea_interlineal_1.4.5_arm64-v8a.apk',
-        sizeBytes: 60817408, // ~58.0 MB
+        fileName: 'berea_interlineal_1.5.0_arm64-v8a.apk',
+        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.5.0/berea_interlineal_1.5.0_arm64-v8a.apk',
+        sizeBytes: 63200000, // ~60.3 MB
         abi: 'arm64-v8a',
       ),
       const ReleaseApkAsset(
-        fileName: 'berea_interlineal_1.4.5_armeabi-v7a.apk',
-        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.5/berea_interlineal_1.4.5_armeabi-v7a.apk',
-        sizeBytes: 58720256, // ~56.0 MB
+        fileName: 'berea_interlineal_1.5.0_armeabi-v7a.apk',
+        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.5.0/berea_interlineal_1.5.0_armeabi-v7a.apk',
+        sizeBytes: 60660000, // ~57.9 MB
         abi: 'armeabi-v7a',
       ),
       const ReleaseApkAsset(
-        fileName: 'berea_interlineal_1.4.5_x86_64.apk',
-        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.5/berea_interlineal_1.4.5_x86_64.apk',
-        sizeBytes: 63963136, // ~61.0 MB
+        fileName: 'berea_interlineal_1.5.0_x86_64.apk',
+        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.5.0/berea_interlineal_1.5.0_x86_64.apk',
+        sizeBytes: 64680000, // ~61.7 MB
         abi: 'x86_64',
       ),
       const ReleaseApkAsset(
-        fileName: 'berea_interlineal_1.4.5_universal.apk',
-        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.5/berea_interlineal_1.4.5_universal.apk',
-        sizeBytes: 85983232, // ~82.0 MB
+        fileName: 'berea_interlineal_1.5.0_universal.apk',
+        downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.5.0/berea_interlineal_1.5.0_universal.apk',
+        sizeBytes: 100300000, // ~95.7 MB
         abi: 'universal',
       ),
     ];
 
     const ipa = ReleaseIpaAsset(
-      fileName: 'Berea_Interlineal_1.4.5.ipa',
-      downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.4.5/Berea_Interlineal_1.4.5.ipa',
-      sizeBytes: 56000000, // ~53.4 MB
+      fileName: 'Berea_Interlineal_1.5.0.ipa',
+      downloadUrl: 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/download/v1.5.0/Berea_Interlineal_1.5.0.ipa',
+      sizeBytes: 58000000, // ~55.3 MB
     );
 
     final release = AppReleaseInfo(
-      tagName: 'v1.4.5',
-      version: '1.4.5',
-      title: 'Berea Interlineal v1.4.5 - Edición Exegética Avanzada (Fase 4)',
+      tagName: 'v1.5.0',
+      version: '1.5.0',
+      title: 'Berea Interlineal v1.5.0 - Edición Exegética Avanzada (Fase 4)',
       releaseNotes: '''
-## 🔍 Novedades de la Versión 1.4.5 (Fase 4)
+## 🔍 Novedades de la Versión 1.5.0 (Fase 4)
 
 ### 🔗 Referencias Cruzadas TSK (~344.000 Vínculos Offline)
 - Integración completa del *Treasury of Scripture Knowledge (TSK)* ordenada por relevancia teológica.

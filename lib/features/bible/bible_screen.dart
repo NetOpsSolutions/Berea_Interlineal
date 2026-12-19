@@ -64,7 +64,7 @@ class BibleScreenState extends State<BibleScreen> {
   bool _forceShowInterlinearInExpanded = false;
   bool _loading = false;
 
-  // Fase 4 (v1.4.5): Referencias Cruzadas TSK y Vista Paralela
+  // Fase 4 (v1.5.0): Referencias Cruzadas TSK y Vista Paralela
   Map<int, int> _crossRefCounts = const {};
   final Map<int, List<CrossReferenceItem>> _topCrossRefsByVerseId = {};
   List<BibleTranslation> _translationsCatalog = BibleTranslation.defaultCatalog;

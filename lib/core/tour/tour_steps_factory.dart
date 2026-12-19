@@ -111,9 +111,9 @@ class TourStepsFactory {
           tourDictionaryFirstItemKey: tourDictionaryFirstItemKey,
           onPrepareBibleStep: onPrepareBibleStep,
         );
-      case '1.4.5':
+      case '1.5.0':
       default:
-        return _buildV145Steps(
+        return _buildV150Steps(
           bibleKey: bibleKey,
           dictionaryControlsKey: dictionaryControlsKey,
           studyTabsKey: studyTabsKey,
@@ -604,9 +604,9 @@ class TourStepsFactory {
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // 🔹 Versión 1.4.5: Fase 4 — Referencias Cruzadas TSK y Vistas Paralelas (8 pasos)
+  // 🔹 Versión 1.5.0: Fase 4 — Referencias Cruzadas TSK y Vistas Paralelas (8 pasos)
   // ───────────────────────────────────────────────────────────────────────────
-  static List<TourStepConfig> _buildV145Steps({
+  static List<TourStepConfig> _buildV150Steps({
     required GlobalKey bibleKey,
     required GlobalKey dictionaryControlsKey,
     required GlobalKey studyTabsKey,
@@ -622,9 +622,9 @@ class TourStepsFactory {
     Future<void> Function()? onPrepareBibleStep,
   }) {
     return [
-      // Paso 1: NOVEDAD v1.4.5 — Vista Paralela (9 Capas Offline)
+      // Paso 1: NOVEDAD v1.5.0 — Vista Paralela (9 Capas Offline)
       TourStepConfig(
-        badge: 'NOVEDAD v1.4.5',
+        badge: 'NOVEDAD v1.5.0',
         isNewFeature: true,
         icon: Icons.view_column_rounded,
         title: 'Vista Paralela de 9 Traducciones Offline',
@@ -636,9 +636,9 @@ class TourStepsFactory {
         targetKeyResolver: () => tourParallelButtonKey ?? bibleKey,
       ),
 
-      // Paso 2: NOVEDAD v1.4.5 — Referencias Cruzadas TSK & Comparador Rápido
+      // Paso 2: NOVEDAD v1.5.0 — Referencias Cruzadas TSK & Comparador Rápido
       TourStepConfig(
-        badge: 'NOVEDAD v1.4.5',
+        badge: 'NOVEDAD v1.5.0',
         isNewFeature: true,
         icon: Icons.link_rounded,
         title: 'Referencias Cruzadas (TSK) y Comparar',
@@ -724,8 +724,8 @@ class TourStepsFactory {
         icon: Icons.explore_rounded,
         title: 'Repite esta Guía cuando Desees',
         description:
-            'Vuelve a abrir la Guía de Uso v1.4.5 en cualquier momento desde el menú lateral persiana o en Ajustes ➔ Ver guía de uso.',
-        pointerLabel: '🧭 Guía de Uso v1.4.5',
+            'Vuelve a abrir la Guía de Uso v1.5.0 en cualquier momento desde el menú lateral persiana o en Ajustes ➔ Ver guía de uso.',
+        pointerLabel: '🧭 Guía de Uso v1.5.0',
         demoKind: TourDemoKind.replayGuide,
         tabIndex: 0,
         targetKeyResolver: () => tourDrawerButtonKey ?? bibleKey,

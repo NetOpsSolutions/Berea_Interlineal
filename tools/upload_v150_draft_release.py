@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-tools/upload_v145_draft_release.py
+tools/upload_v150_draft_release.py
 
-Crea o actualiza la release v1.4.5 en GitHub Releases estrictamente como BORRADOR (draft: True),
+Crea o actualiza la release v1.5.0 en GitHub Releases estrictamente como BORRADOR (draft: True),
 subiendo los 4 APKs firmados con la clave oficial + checksums.txt.
+Además limpia cualquier borrador previo obsoleto de v1.4.5 si existiera.
 Gracias a `draft: True`, la versión NO se publica todavía ni dispara alertas OTA en producción.
 """
 
@@ -16,7 +17,7 @@ from pathlib import Path
 import requests
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "1.4.5"
+VERSION = "1.5.0"
 BUILDS_DIR = ROOT / "release_builds" / f"v{VERSION}"
 REPO = "NetOpsSolutions/Berea_Interlineal"
 TAG_NAME = f"v{VERSION}"
@@ -65,7 +66,7 @@ def get_token() -> str:
 def main():
     notes_path = BUILDS_DIR / "RELEASE_NOTES.md"
     if not notes_path.exists():
-        print(f"[ERROR] No existe {notes_path}. Ejecute primero tools/build_v145_release.py")
+        print(f"[ERROR] No existe {notes_path}. Ejecute primero tools/build_v150_release.py")
         sys.exit(1)
 
     release_notes = notes_path.read_text(encoding="utf-8")
@@ -73,7 +74,7 @@ def main():
     headers = {
         "Authorization": f"token {token}",
         "Accept": "application/vnd.github.v3+json",
-        "User-Agent": "Berea-v145-Deployer",
+        "User-Agent": "Berea-v150-Deployer",
     }
 
     print(f"[INFO] Consultando releases existentes en {REPO}...")
@@ -85,10 +86,19 @@ def main():
     existing_releases = r.json()
     release_obj = None
     for rel in existing_releases:
-        if rel["tag_name"] == TAG_NAME:
+        if rel["tag_name"] == "v1.4.5" and rel.get("draft") is True:
+            print(f"[INFO] Eliminando borrador obsoleto v1.4.5 (ID: {rel['id']}) reemplazado por v1.5.0...")
+            del_old = requests.delete(
+                f"https://api.github.com/repos/{REPO}/releases/{rel['id']}",
+                headers=headers,
+            )
+            if del_old.status_code in (200, 204):
+                print("  [OK] Borrador v1.4.5 eliminado de GitHub Releases.")
+            else:
+                print(f"  [WARN] No se pudo eliminar borrador v1.4.5: {del_old.status_code}")
+        elif rel["tag_name"] == TAG_NAME:
             release_obj = rel
             print(f"[INFO] Encontrada release existente con tag {TAG_NAME} (ID: {rel['id']}, draft: {rel['draft']})")
-            break
 
     payload = {
         "tag_name": TAG_NAME,
