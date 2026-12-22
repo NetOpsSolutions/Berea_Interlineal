@@ -212,6 +212,8 @@ class AppReleaseInfo {
   final String htmlUrl;
   final bool isPrerelease;
   final bool isDemo;
+  final bool isMandatory;
+  final String? minSupportedVersion;
   final List<ReleaseApkAsset> apkAssets;
   final ReleaseIpaAsset? ipaAsset;
 
@@ -227,12 +229,78 @@ class AppReleaseInfo {
     required this.htmlUrl,
     required this.isPrerelease,
     this.isDemo = false,
+    this.isMandatory = false,
+    this.minSupportedVersion,
     required this.apkAssets,
     this.ipaAsset,
     ReleaseApkAsset? selectedApk,
     DeviceArchitecture? targetArchitecture,
   })  : _selectedApk = selectedApk,
         _targetArchitecture = targetArchitecture;
+
+  /// Analiza las notas de la release en busca de etiquetas ocultas de política obligatoria:
+  /// `<!-- UPDATE_POLICY: MANDATORY -->` o `<!-- MANDATORY: true -->`.
+  static bool parseMandatoryPolicy(String releaseNotes) {
+    final policyRegex = RegExp(
+      r'<!--\s*(?:UPDATE_POLICY\s*:\s*MANDATORY|MANDATORY\s*:\s*true)\s*-->',
+      caseSensitive: false,
+    );
+    return policyRegex.hasMatch(releaseNotes);
+  }
+
+  /// Analiza la versión mínima soportada declarada en las notas de la release:
+  /// `<!-- MIN_VERSION: 1.5.0 -->`.
+  static String? parseMinSupportedVersion(String releaseNotes) {
+    final minVerRegex = RegExp(
+      r'<!--\s*MIN_VERSION\s*:\s*([vV]?\d+(?:\.\d+)*(?:\+\d+)?)\s*-->',
+      caseSensitive: false,
+    );
+    final match = minVerRegex.firstMatch(releaseNotes);
+    if (match == null) return null;
+    final raw = match.group(1)?.trim() ?? '';
+    if (raw.isEmpty) return null;
+    return raw.replaceFirst(RegExp(r'^[vV]'), '');
+  }
+
+  /// Determina si esta release debe imponerse como obligatoria para [currentVersion].
+  bool isMandatoryForVersion(
+    String currentVersion,
+    bool Function(String current, String remote) isNewerFn,
+  ) {
+    // Nunca bloquear si el usuario ya está en esta versión o en una más reciente.
+    if (version.isNotEmpty && !isNewerFn(currentVersion, version)) {
+      return false;
+    }
+    if (isMandatory) return true;
+    final minVer = minSupportedVersion?.trim() ?? '';
+    if (minVer.isNotEmpty && isNewerFn(currentVersion, minVer)) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Crea una copia con política obligatoria fusionada (p. ej. al combinar Push FCM + API GitHub).
+  AppReleaseInfo copyWithPolicy({
+    bool? isMandatory,
+    String? minSupportedVersion,
+  }) {
+    return AppReleaseInfo(
+      tagName: tagName,
+      version: version,
+      title: title,
+      releaseNotes: releaseNotes,
+      publishedAt: publishedAt,
+      htmlUrl: htmlUrl,
+      isPrerelease: isPrerelease,
+      isDemo: isDemo,
+      isMandatory: isMandatory ?? this.isMandatory,
+      minSupportedVersion: minSupportedVersion ?? this.minSupportedVersion,
+      apkAssets: apkAssets,
+      ipaAsset: ipaAsset,
+      selectedApk: _selectedApk,
+      targetArchitecture: _targetArchitecture,
+    );
+  }
 
   /// El APK seleccionado específicamente para el dispositivo del usuario
   ReleaseApkAsset? get selectedApk => _selectedApk;
@@ -343,6 +411,9 @@ class AppReleaseInfo {
       }
     }
 
+    final isMandatory = parseMandatoryPolicy(body);
+    final minSupportedVersion = parseMinSupportedVersion(body);
+
     final releaseInfo = AppReleaseInfo(
       tagName: tag,
       version: cleanVer.isEmpty ? tag : cleanVer,
@@ -351,6 +422,8 @@ class AppReleaseInfo {
       publishedAt: publishedDate,
       htmlUrl: html,
       isPrerelease: prerelease,
+      isMandatory: isMandatory,
+      minSupportedVersion: minSupportedVersion,
       apkAssets: apkAssets,
       ipaAsset: ipaAsset,
     );
@@ -366,7 +439,8 @@ class AppReleaseInfo {
 
   /// Resumen limpio en texto plano para mostrar en el Centro de Notificaciones de Android
   String get plainNotesPreview {
-    final lines = releaseNotes
+    final cleanedNotes = releaseNotes.replaceAll(RegExp(r'<!--[\s\S]*?-->'), '');
+    final lines = cleanedNotes
         .split('\n')
         .map((l) => l
             .replaceAll(RegExp(r'^#+\s*'), '')
@@ -391,6 +465,9 @@ class AppReleaseInfo {
         'htmlUrl': htmlUrl,
         'isPrerelease': isPrerelease,
         'isDemo': isDemo,
+        'isMandatory': isMandatory,
+        if (minSupportedVersion != null && minSupportedVersion!.isNotEmpty)
+          'minSupportedVersion': minSupportedVersion,
         'apkAssets': apkAssets.map((a) => a.toMap()).toList(),
         if (ipaAsset != null) 'ipaAsset': ipaAsset!.toMap(),
       };
@@ -407,16 +484,26 @@ class AppReleaseInfo {
 
     final ipaMap = map['ipaAsset'] as Map<String, dynamic>?;
     final ipaAsset = ipaMap != null ? ReleaseIpaAsset.fromMap(ipaMap) : null;
+    final notes = map['releaseNotes']?.toString() ?? map['notesPreview']?.toString() ?? '';
+    final parsedMandatory = map['isMandatory'] == true ||
+        map['mandatory'] == true ||
+        map['mandatory']?.toString().toLowerCase() == 'true' ||
+        parseMandatoryPolicy(notes);
+    final rawMinVer = map['minSupportedVersion']?.toString().trim() ??
+        map['minVersion']?.toString().trim() ??
+        parseMinSupportedVersion(notes);
 
     final info = AppReleaseInfo(
       tagName: map['tagName']?.toString() ?? '',
       version: map['version']?.toString() ?? '',
       title: map['title']?.toString() ?? '',
-      releaseNotes: map['releaseNotes']?.toString() ?? '',
+      releaseNotes: notes,
       publishedAt: DateTime.tryParse(map['publishedAt']?.toString() ?? '') ?? DateTime.now(),
       htmlUrl: map['htmlUrl']?.toString() ?? '',
       isPrerelease: map['isPrerelease'] == true,
       isDemo: map['isDemo'] == true,
+      isMandatory: parsedMandatory,
+      minSupportedVersion: (rawMinVer != null && rawMinVer.isNotEmpty) ? rawMinVer : null,
       apkAssets: assets,
       ipaAsset: ipaAsset,
     );

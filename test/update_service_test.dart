@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:berea_interlineal/core/update/update_dialog.dart';
 import 'package:berea_interlineal/core/update/update_model.dart';
 import 'package:berea_interlineal/core/update/update_service.dart';
 
@@ -330,6 +332,147 @@ void main() {
       expect(restored.hasCompatibleIpa, isTrue);
       expect(restored.ipaFileName, equals('Berea_Interlineal_1.3.1.ipa'));
       expect(restored.ipaSizeBytes, equals(38500000));
+    });
+  });
+
+  group('Mandatory Update Policy & Blocking UI (FCM + GitHub)', () {
+    test('Parses hidden HTML policy tags and strips them from plainNotesPreview', () {
+      const notes = '''
+<!-- UPDATE_POLICY: MANDATORY -->
+<!-- MIN_VERSION: 1.5.0 -->
+## Mejoras Críticas de Estudio
+- Sincronización de referencias cruzadas TSK
+- Corrección de estabilidad offline
+''';
+      expect(AppReleaseInfo.parseMandatoryPolicy(notes), isTrue);
+      expect(AppReleaseInfo.parseMinSupportedVersion(notes), equals('1.5.0'));
+
+      final release = AppReleaseInfo.fromGitHubJson({
+        'tag_name': 'v1.6.0',
+        'name': 'Berea Interlineal v1.6.0',
+        'body': notes,
+        'published_at': '2026-12-22T12:00:00Z',
+        'html_url': 'https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.6.0',
+        'assets': [],
+      });
+
+      expect(release.isMandatory, isTrue);
+      expect(release.minSupportedVersion, equals('1.5.0'));
+      expect(release.plainNotesPreview, isNot(contains('UPDATE_POLICY')));
+      expect(release.plainNotesPreview, isNot(contains('MIN_VERSION')));
+      expect(release.plainNotesPreview, contains('Mejoras Críticas de Estudio'));
+    });
+
+    test('Enforces mandatory policy only when installed version is older', () {
+      final mandatoryRelease = AppReleaseInfo(
+        tagName: 'v1.6.0',
+        version: '1.6.0',
+        title: 'v1.6.0',
+        releaseNotes: 'Notas',
+        publishedAt: DateTime.now(),
+        htmlUrl: 'https://example.com',
+        isPrerelease: false,
+        isMandatory: true,
+        apkAssets: const [],
+      );
+
+      expect(
+        mandatoryRelease.isMandatoryForVersion('1.5.0', UpdateService.isRemoteVersionNewer),
+        isTrue,
+      );
+      expect(
+        mandatoryRelease.isMandatoryForVersion('1.6.0', UpdateService.isRemoteVersionNewer),
+        isFalse,
+      );
+      expect(
+        mandatoryRelease.isMandatoryForVersion('1.7.0', UpdateService.isRemoteVersionNewer),
+        isFalse,
+      );
+
+      final minVersionOnlyRelease = AppReleaseInfo(
+        tagName: 'v1.6.1',
+        version: '1.6.1',
+        title: 'v1.6.1',
+        releaseNotes: 'Notas',
+        publishedAt: DateTime.now(),
+        htmlUrl: 'https://example.com',
+        isPrerelease: false,
+        isMandatory: false,
+        minSupportedVersion: '1.5.0',
+        apkAssets: const [],
+      );
+
+      expect(
+        minVersionOnlyRelease.isMandatoryForVersion('1.4.5', UpdateService.isRemoteVersionNewer),
+        isTrue,
+      );
+      expect(
+        minVersionOnlyRelease.isMandatoryForVersion('1.5.0', UpdateService.isRemoteVersionNewer),
+        isFalse,
+      );
+    });
+
+    test('Persists and restores mandatory flags cleanly in toMap/fromPersistedMap', () {
+      final release = AppReleaseInfo(
+        tagName: 'v1.6.0',
+        version: '1.6.0',
+        title: 'v1.6.0',
+        releaseNotes: 'Actualización obligatoria',
+        publishedAt: DateTime.utc(2026, 12, 22),
+        htmlUrl: 'https://example.com',
+        isPrerelease: false,
+        isMandatory: true,
+        minSupportedVersion: '1.5.0',
+        apkAssets: const [],
+      );
+
+      final restored = AppReleaseInfo.fromPersistedMap(release.toMap());
+      expect(restored.isMandatory, isTrue);
+      expect(restored.minSupportedVersion, equals('1.5.0'));
+    });
+
+    testWidgets('UpdateModalSheet hides close & dismiss buttons in mandatory mode', (tester) async {
+      const arm64 = DeviceArchitecture(
+        primaryAbi: 'arm64-v8a',
+        supportedAbis: ['arm64-v8a'],
+      );
+      final mandatoryRelease = AppReleaseInfo(
+        tagName: 'v1.6.0',
+        version: '1.6.0',
+        title: 'Berea Interlineal v1.6.0',
+        releaseNotes: '<!-- UPDATE_POLICY: MANDATORY -->\n- Mejoras críticas',
+        publishedAt: DateTime.now(),
+        htmlUrl: 'https://example.com',
+        isPrerelease: false,
+        isMandatory: true,
+        apkAssets: const [
+          ReleaseApkAsset(
+            fileName: 'berea_interlineal_1.6.0_arm64-v8a.apk',
+            downloadUrl: 'https://example.com/app.apk',
+            sizeBytes: 60000000,
+            abi: 'arm64-v8a',
+          ),
+        ],
+      )..selectBestApk(arm64);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdateModalSheet(
+              release: mandatoryRelease,
+              forceMandatory: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('OBLIGATORIA'), findsOneWidget);
+      expect(find.textContaining('permanecerán 100% intactos'), findsOneWidget);
+      expect(find.textContaining('Descargar e Instalar Ahora'), findsOneWidget);
+      expect(find.text('Más tarde'), findsNothing);
+      expect(find.byIcon(Icons.close), findsNothing);
+      expect(find.textContaining('UPDATE_POLICY'), findsNothing);
     });
   });
 }

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'update_model.dart';
 
@@ -27,6 +28,8 @@ class UpdateService extends ChangeNotifier {
   static const String githubRepo = 'Berea_Interlineal';
   static const String fallbackVersion = '1.5.0';
   static const int fallbackBuildNumber = 11;
+  static const String fcmUpdateTopic = 'berea_updates';
+  static const String _prefMandatoryReleaseKey = 'logos_cached_mandatory_release_v1';
 
   /// Token opcional de GitHub para repositorios privados o rate limits ampliados.
   /// Se puede suministrar por variable de compilación (--dart-define=GITHUB_TOKEN=...)
@@ -67,9 +70,15 @@ class UpdateService extends ChangeNotifier {
       try {
         final decoded = jsonDecode(rawPayload);
         if (decoded is Map) {
+          final map = Map<String, dynamic>.from(decoded);
           final arch = await getDeviceArchitecture();
+
+          if (map['fromPush'] == true) {
+            return await _hydratePushRelease(map, arch);
+          }
+
           return AppReleaseInfo.fromPersistedMap(
-            Map<String, dynamic>.from(decoded),
+            map,
             deviceArch: arch,
           );
         }
@@ -78,6 +87,171 @@ class UpdateService extends ChangeNotifier {
       }
     }
     return _lastResult?.releaseInfo;
+  }
+
+  /// Cuando el usuario pulsa una notificación Push de Firebase (FCM), consulta
+  /// la release real en GitHub para resolver los instaladores APK exactos para la ABI,
+  /// preservando la política obligatoria anunciada por el push.
+  Future<AppReleaseInfo> _hydratePushRelease(
+    Map<String, dynamic> pushMap,
+    DeviceArchitecture arch,
+  ) async {
+    final pushMandatory = pushMap['isMandatory'] == true ||
+        pushMap['mandatory'] == true ||
+        pushMap['mandatory']?.toString().toLowerCase() == 'true';
+    final pushMinVer = pushMap['minSupportedVersion']?.toString().trim() ??
+        pushMap['minVersion']?.toString().trim();
+
+    try {
+      final checkRes = await checkForUpdates(isManual: true);
+      if (checkRes.releaseInfo != null) {
+        final merged = checkRes.releaseInfo!.copyWithPolicy(
+          isMandatory: checkRes.releaseInfo!.isMandatory || pushMandatory,
+          minSupportedVersion: checkRes.releaseInfo!.minSupportedVersion ??
+              ((pushMinVer != null && pushMinVer.isNotEmpty) ? pushMinVer : null),
+        );
+        await cacheMandatoryReleaseIfNeeded(merged);
+        return merged;
+      }
+    } catch (e) {
+      debugPrint('[UpdateService] No se pudo hidratar push desde GitHub: $e');
+    }
+
+    // Fallback offline o si GitHub aún no propagó el asset: mostrar modal con los datos del push
+    final rawTag = pushMap['tagName']?.toString().trim() ?? '';
+    final rawVer = pushMap['version']?.toString().trim() ??
+        rawTag.replaceFirst(RegExp(r'^[vV]'), '');
+    final cleanTag = rawTag.isNotEmpty ? rawTag : (rawVer.isNotEmpty ? 'v$rawVer' : 'Nueva versión');
+    final notes = pushMap['notesPreview']?.toString().trim() ??
+        pushMap['releaseNotes']?.toString().trim() ??
+        'Hay una actualización disponible en GitHub Releases.';
+    final fallback = AppReleaseInfo(
+      tagName: cleanTag,
+      version: rawVer.isNotEmpty ? rawVer : cleanTag.replaceFirst(RegExp(r'^[vV]'), ''),
+      title: pushMap['title']?.toString().trim().isNotEmpty == true
+          ? pushMap['title'].toString().trim()
+          : 'Berea Interlineal $cleanTag',
+      releaseNotes: notes,
+      publishedAt: DateTime.now(),
+      htmlUrl: 'https://github.com/$githubOwner/$githubRepo/releases/latest',
+      isPrerelease: false,
+      isMandatory: pushMandatory,
+      minSupportedVersion: (pushMinVer != null && pushMinVer.isNotEmpty) ? pushMinVer : null,
+      apkAssets: const [],
+      targetArchitecture: arch,
+    );
+    await cacheMandatoryReleaseIfNeeded(fallback);
+    return fallback;
+  }
+
+  /// Asegura la suscripción al tópico FCM `berea_updates` en Android.
+  Future<bool> ensureFcmSubscribed() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('ensureFcmSubscribed');
+      return res ?? false;
+    } catch (e) {
+      debugPrint('[UpdateService] Error asegurando suscripción FCM: $e');
+      return false;
+    }
+  }
+
+  /// Persiste en caché local una actualización obligatoria para que no pueda evadirse
+  /// cerrando o reiniciando la app hasta que el usuario instale la nueva versión.
+  Future<void> cacheMandatoryReleaseIfNeeded(AppReleaseInfo release) async {
+    await getAppVersion();
+    if (release.isDemo) return;
+    if (!release.isMandatoryForVersion(_cachedVersion, isRemoteVersionNewer)) {
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefMandatoryReleaseKey, jsonEncode(release.toMap()));
+    } catch (e) {
+      debugPrint('[UpdateService] Error guardando caché de actualización obligatoria: $e');
+    }
+  }
+
+  /// Limpia cualquier bloqueo pendiente de actualización obligatoria (nativo + Flutter).
+  Future<void> clearCachedMandatoryRelease() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_prefMandatoryReleaseKey);
+    } catch (_) {}
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        await _channel.invokeMethod<bool>('clearPendingMandatoryPush');
+      } catch (_) {}
+    }
+  }
+
+  /// Verifica si existe una actualización obligatoria pendiente (recibida por push FCM
+  /// en segundo plano o detectada previamente por GitHub) que siga siendo más nueva
+  /// que la versión instalada actualmente.
+  Future<AppReleaseInfo?> getPendingMandatoryRelease() async {
+    await getAppVersion();
+    final arch = await getDeviceArchitecture();
+
+    // 1. Revisar push FCM obligatorio recibido en segundo plano en SharedPreferences nativo
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final rawNativePush = await _channel.invokeMethod<String>('getPendingMandatoryPush');
+        if (rawNativePush != null && rawNativePush.trim().isNotEmpty) {
+          final decoded = jsonDecode(rawNativePush);
+          if (decoded is Map) {
+            final map = Map<String, dynamic>.from(decoded);
+            final pushVersion = map['version']?.toString().trim() ??
+                (map['tagName']?.toString().trim() ?? '').replaceFirst(RegExp(r'^[vV]'), '');
+            if (pushVersion.isNotEmpty && !isRemoteVersionNewer(_cachedVersion, pushVersion)) {
+              // El usuario ya instaló la actualización obligatoria -> limpiar estado
+              await clearCachedMandatoryRelease();
+              return null;
+            }
+            final hydrated = await _hydratePushRelease(map, arch);
+            if (hydrated.isMandatoryForVersion(_cachedVersion, isRemoteVersionNewer)) {
+              return hydrated;
+            } else {
+              await clearCachedMandatoryRelease();
+              return null;
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('[UpdateService] Error leyendo push obligatorio nativo: $e');
+      }
+    }
+
+    // 2. Revisar caché local de actualización obligatoria guardada por Flutter
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final rawCached = prefs.getString(_prefMandatoryReleaseKey);
+      if (rawCached != null && rawCached.trim().isNotEmpty) {
+        final decoded = jsonDecode(rawCached);
+        if (decoded is Map) {
+          final cached = AppReleaseInfo.fromPersistedMap(
+            Map<String, dynamic>.from(decoded),
+            deviceArch: arch,
+          );
+          if (cached.isMandatoryForVersion(_cachedVersion, isRemoteVersionNewer)) {
+            if (cached.apkAssets.isEmpty) {
+              // Intentar refrescar assets desde GitHub si ahora hay red
+              final res = await checkForUpdates(isManual: true);
+              if (res.releaseInfo != null &&
+                  res.releaseInfo!.isMandatoryForVersion(_cachedVersion, isRemoteVersionNewer)) {
+                return res.releaseInfo!;
+              }
+            }
+            return cached;
+          } else {
+            await clearCachedMandatoryRelease();
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('[UpdateService] Error leyendo caché de actualización obligatoria: $e');
+    }
+
+    return null;
   }
 
   /// Consume cualquier intención pendiente cuando la app se abrió desde cero
@@ -136,6 +310,7 @@ class UpdateService extends ChangeNotifier {
       final hasPerm = await requestNotificationPermissionIfNeeded();
       if (!hasPerm) return false;
 
+      final isMandatory = release.isMandatoryForVersion(_cachedVersion, isRemoteVersionNewer);
       final payloadJson = jsonEncode(release.toMap());
       final shown = await _channel.invokeMethod<bool>('showUpdateNotification', {
         'tagName': release.tagName,
@@ -144,6 +319,7 @@ class UpdateService extends ChangeNotifier {
         'size': release.formattedApkSize,
         'notesPreview': release.plainNotesPreview,
         'payloadJson': payloadJson,
+        'isMandatory': isMandatory,
       });
       if (shown == true && !release.isDemo) {
         _lastNotifiedTag = release.tagName;
@@ -309,19 +485,17 @@ class UpdateService extends ChangeNotifier {
               if (isPrerelease) continue;
 
               final candidate = AppReleaseInfo.fromGitHubJson(item, deviceArch: deviceArch);
-              _cachedLatestRelease = release;
-
-
-
-        if (release == null) {
+              if (release == null) {
                 release = candidate;
               } else if (isRemoteVersionNewer(release.version, candidate.version)) {
                 release = candidate;
               }
             }
           }
+          _cachedLatestRelease = release;
         } else if (decoded is Map<String, dynamic>) {
           release = AppReleaseInfo.fromGitHubJson(decoded, deviceArch: deviceArch);
+          _cachedLatestRelease = release;
         }
 
         if (release == null) {
@@ -354,6 +528,7 @@ class UpdateService extends ChangeNotifier {
         final isNewer = isRemoteVersionNewer(_cachedVersion, release.version);
 
         if (isNewer) {
+          await cacheMandatoryReleaseIfNeeded(release);
           if (release.hasCompatibleApk) {
             final chosenApk = release.selectedApk!;
             final res = UpdateCheckResult(
@@ -382,6 +557,7 @@ class UpdateService extends ChangeNotifier {
             return res;
           }
         } else {
+          await clearCachedMandatoryRelease();
           final res = UpdateCheckResult(
             status: UpdateStatus.upToDate,
             currentVersion: _cachedVersion,

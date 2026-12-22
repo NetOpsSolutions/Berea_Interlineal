@@ -87,6 +87,11 @@ android/*.keystore
 *.keystore
 key.properties
 
+# Firebase credentials & service accounts (NEVER commit to public repo)
+android/app/google-services.json
+*google-services*.json
+*firebase-adminsdk*.json
+
 # Local tool caches and captures
 tools/*.sqlite
 *.png

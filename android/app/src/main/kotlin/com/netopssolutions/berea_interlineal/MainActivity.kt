@@ -11,15 +11,18 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import androidx.annotation.NonNull
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONObject
 import java.io.File
 
 class MainActivity : FlutterActivity() {
@@ -30,16 +33,36 @@ class MainActivity : FlutterActivity() {
         private const val REQ_POST_NOTIFICATIONS = 2001
         private const val ACTION_OPEN_OTA_UPDATE = "com.netopssolutions.berea_interlineal.ACTION_OPEN_OTA_UPDATE"
         private const val EXTRA_OTA_PAYLOAD = "ota_payload"
+        private const val FCM_UPDATES_TOPIC = "berea_updates"
     }
 
     private var methodChannel: MethodChannel? = null
     private var pendingOtaPayload: String? = null
     private var pendingNotificationPermResult: MethodChannel.Result? = null
+    private var fcmTopicSubscribed: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createUpdateNotificationChannel()
+        subscribeToFcmUpdatesTopic()
         captureUpdateIntent(intent, dispatchImmediately = false)
+    }
+
+    private fun subscribeToFcmUpdatesTopic() {
+        try {
+            FirebaseMessaging.getInstance()
+                .subscribeToTopic(FCM_UPDATES_TOPIC)
+                .addOnCompleteListener { task ->
+                    fcmTopicSubscribed = task.isSuccessful
+                    if (task.isSuccessful) {
+                        Log.d("BereaFCM", "Suscrito al tópico FCM: $FCM_UPDATES_TOPIC")
+                    } else {
+                        Log.w("BereaFCM", "No se pudo suscribir a $FCM_UPDATES_TOPIC: ${task.exception?.message}")
+                    }
+                }
+        } catch (e: Exception) {
+            Log.w("BereaFCM", "FCM no disponible en este dispositivo: ${e.message}")
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -69,6 +92,31 @@ class MainActivity : FlutterActivity() {
             val payload = incoming.getStringExtra(EXTRA_OTA_PAYLOAD) ?: ""
             // Limpiar acción para evitar re-ejecución accidental tras rotación de pantalla
             incoming.action = null
+            pendingOtaPayload = payload
+            if (dispatchImmediately && methodChannel != null) {
+                methodChannel?.invokeMethod("onUpdateNotificationTapped", payload)
+            }
+            return
+        }
+
+        // Soporte si el usuario pulsó una notificación enviada directamente desde Firebase Console (notification+data)
+        val fcmTag = incoming.getStringExtra("tagName") ?: incoming.getStringExtra("version")
+        val fcmType = incoming.getStringExtra("type")
+        if (!fcmTag.isNullOrBlank() || fcmType == "ota_update") {
+            val isMandatory = incoming.getStringExtra("mandatory")?.equals("true", ignoreCase = true) == true ||
+                incoming.getStringExtra("isMandatory")?.equals("true", ignoreCase = true) == true
+            val minVersion = incoming.getStringExtra("minVersion") ?: ""
+            val payloadObj = JSONObject().apply {
+                put("fromPush", true)
+                put("tagName", fcmTag ?: "")
+                put("version", (fcmTag ?: "").removePrefix("v").removePrefix("V"))
+                put("isMandatory", isMandatory)
+                if (minVersion.isNotEmpty()) put("minSupportedVersion", minVersion)
+            }
+            val payload = payloadObj.toString()
+            incoming.removeExtra("tagName")
+            incoming.removeExtra("version")
+            incoming.removeExtra("type")
             pendingOtaPayload = payload
             if (dispatchImmediately && methodChannel != null) {
                 methodChannel?.invokeMethod("onUpdateNotificationTapped", payload)
@@ -236,6 +284,7 @@ class MainActivity : FlutterActivity() {
                         val notesPreview = call.argument<String>("notesPreview")
                             ?: "Hay mejoras e integraciones listas para tu estudio bíblico."
                         val payloadJson = call.argument<String>("payloadJson") ?: ""
+                        val isMandatory = call.argument<Boolean>("isMandatory") ?: false
 
                         val tapIntent = Intent(this, MainActivity::class.java).apply {
                             action = ACTION_OPEN_OTA_UPDATE
@@ -257,22 +306,40 @@ class MainActivity : FlutterActivity() {
                         )
 
                         val sizePart = if (size.isNotEmpty()) " • $size" else ""
-                        val shortSummary = "Versión $version ($abi$sizePart) lista. Pulsa para ver notas y descargar."
-                        val expandedBody = "$notesPreview\n\nPulsa para revisar las notas de la versión y confirmar si deseas iniciar la descarga."
+                        val notifTitle = if (isMandatory) {
+                            "⚠️ Actualización obligatoria $tagName"
+                        } else {
+                            "Nueva actualización $tagName disponible"
+                        }
+                        val shortSummary = if (isMandatory) {
+                            "Actualización requerida ($abi$sizePart). Tus datos están 100% seguros."
+                        } else {
+                            "Versión $version ($abi$sizePart) lista. Pulsa para ver notas y descargar."
+                        }
+                        val expandedBody = if (isMandatory) {
+                            "$notesPreview\n\n⚠️ Actualización obligatoria para continuar usando Berea Interlineal sin perder tus notas ni marcadores."
+                        } else {
+                            "$notesPreview\n\nPulsa para revisar las notas de la versión y confirmar si deseas iniciar la descarga."
+                        }
+                        val accentColor = if (isMandatory) 0xFFB45309.toInt() else 0xFF1F3A93.toInt()
+                        val actionLabel = if (isMandatory) "Actualizar ahora" else "Revisar y descargar"
 
                         val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
                             .setSmallIcon(R.drawable.ic_stat_update)
-                            .setColor(0xFF1F3A93.toInt())
-                            .setContentTitle("Nueva actualización $tagName disponible")
+                            .setColor(accentColor)
+                            .setContentTitle(notifTitle)
                             .setContentText(shortSummary)
                             .setStyle(NotificationCompat.BigTextStyle().bigText(expandedBody))
                             .setPriority(NotificationCompat.PRIORITY_HIGH)
-                            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+                            .setCategory(
+                                if (isMandatory) NotificationCompat.CATEGORY_STATUS
+                                else NotificationCompat.CATEGORY_RECOMMENDATION
+                            )
                             .setAutoCancel(true)
                             .setContentIntent(pendingIntent)
                             .addAction(
                                 R.drawable.ic_stat_update,
-                                "Revisar y descargar",
+                                actionLabel,
                                 pendingIntent
                             )
                             .build()
@@ -297,6 +364,21 @@ class MainActivity : FlutterActivity() {
                     val current = pendingOtaPayload
                     pendingOtaPayload = null
                     result.success(current)
+                }
+                "getPendingMandatoryPush" -> {
+                    val prefs = getSharedPreferences(BereaFirebaseMessagingService.PREFS_NAME, Context.MODE_PRIVATE)
+                    result.success(prefs.getString(BereaFirebaseMessagingService.KEY_PENDING_PUSH_JSON, null))
+                }
+                "clearPendingMandatoryPush" -> {
+                    getSharedPreferences(BereaFirebaseMessagingService.PREFS_NAME, Context.MODE_PRIVATE)
+                        .edit()
+                        .remove(BereaFirebaseMessagingService.KEY_PENDING_PUSH_JSON)
+                        .apply()
+                    result.success(true)
+                }
+                "ensureFcmSubscribed" -> {
+                    subscribeToFcmUpdatesTopic()
+                    result.success(fcmTopicSubscribed)
                 }
                 "installApk" -> {
                     val filePath = call.argument<String>("filePath")

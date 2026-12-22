@@ -68,6 +68,10 @@ Contrasta sin conexión y con fuentes 100% legales y de dominio público / licen
 * **Selección y Copiado Formateado (Estilo WhatsApp)**: Habilitada la selección libre de texto (`SelectionArea`) y botones de copiado rápido con formato WhatsApp (`*negrita*` en títulos y sello `*_— Berea Interlineal (Hechos 17:11)_*`) en **Resúmenes de los 66 Libros**, **Biografías de Escritores**, **Diccionario Strong** (con concordancia), **Detalle de Palabra**, **Comparador** y **Vista Rápida**.
 * **Guía Interactiva Renovada v1.5.0**: Recorrido guiado actualizado destacando Vista Paralela y Referencias Cruzadas TSK junto a la Enciclopedia y Diccionario Strong, con 100% de preservación de `logos_user_data.db`.
 
+### 🔔 5. Notificaciones Push Instantáneas (Firebase FCM) y Soporte de Actualizaciones Obligatorias
+* **Avisos Push en Segundo Plano**: Integración nativa con **Firebase Cloud Messaging (FCM)** suscrita al canal `berea_updates` para entregar notificaciones inmediatas en Android incluso con la aplicación cerrada.
+* **Política de Actualización Obligatoria**: Soporte integrado para releases marcadas con `UPDATE_POLICY: MANDATORY` o `MIN_VERSION`, mostrando un modal bloqueante sin pérdida de datos (`logos_user_data.db` 100% intacto) con descarga directa del APK exacto para la arquitectura del teléfono.
+
 ---
 
 ## 🔒 Verificación Criptográfica (SHA-256)

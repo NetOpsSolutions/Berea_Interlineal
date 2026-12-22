@@ -110,30 +110,63 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
 
     UpdateService.instance.initializeNotificationBridge();
+    UpdateService.instance.ensureFcmSubscribed();
 
     _notificationTapSub = UpdateService.instance.onNotificationTapStream.listen((release) {
       if (!mounted) return;
       if (_showInteractiveTour) {
         setState(() => _showInteractiveTour = false);
       }
-      showUpdateDialog(context, release, isDemo: release.isDemo);
+      final isMandatory = !release.isDemo &&
+          release.isMandatoryForVersion(
+            UpdateService.instance.currentVersion,
+            UpdateService.isRemoteVersionNewer,
+          );
+      showUpdateDialog(
+        context,
+        release,
+        isDemo: release.isDemo,
+        forceMandatory: isMandatory,
+      );
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      // 1. Verificar si la app fue abierta pulsando la notificación en el Centro de Notificaciones Android
+      // 1. Verificar si la app fue abierta pulsando la notificación en el Centro de Notificaciones Android / FCM
       final pendingRelease = await UpdateService.instance.consumePendingNotificationRelease();
       if (!mounted) return;
       if (pendingRelease != null) {
-        showUpdateDialog(context, pendingRelease, isDemo: pendingRelease.isDemo);
+        final isMandatory = !pendingRelease.isDemo &&
+            pendingRelease.isMandatoryForVersion(
+              UpdateService.instance.currentVersion,
+              UpdateService.isRemoteVersionNewer,
+            );
+        showUpdateDialog(
+          context,
+          pendingRelease,
+          isDemo: pendingRelease.isDemo,
+          forceMandatory: isMandatory,
+        );
         return;
       }
 
-      // 2. Solicitar permiso de notificaciones en Android 13+ de forma amigable
+      // 2. Verificar si existe una actualización obligatoria pendiente (push FCM en segundo plano o caché previa)
+      final pendingMandatory = await UpdateService.instance.getPendingMandatoryRelease();
+      if (!mounted) return;
+      if (pendingMandatory != null) {
+        showUpdateDialog(
+          context,
+          pendingMandatory,
+          forceMandatory: true,
+        );
+        return;
+      }
+
+      // 3. Solicitar permiso de notificaciones en Android 13+ de forma amigable
       await UpdateService.instance.requestNotificationPermissionIfNeeded();
       if (!mounted) return;
 
-      // 3. Mostrar la guía visual interactiva UNA SOLA VEZ tras cada instalación o actualización
+      // 4. Mostrar la guía visual interactiva UNA SOLA VEZ tras cada instalación o actualización
       final appVer = await UpdateService.instance.getAppVersion();
       if (!mounted) return;
       if (StudyService.instance.shouldShowVersionTour(appVer)) {
@@ -169,12 +202,25 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (!mounted) return;
       if (res.hasUpdate && res.releaseInfo != null) {
         final release = res.releaseInfo!;
+        final isMandatory = release.isMandatoryForVersion(
+          UpdateService.instance.currentVersion,
+          UpdateService.isRemoteVersionNewer,
+        );
 
         // 1. Publicar en el Centro de Notificaciones nativo de Android
         await UpdateService.instance.showSystemUpdateNotification(release);
         if (!mounted) return;
 
-        // 2. Mostrar aviso in-app con alto contraste garantizado una sola vez por versión
+        // 2. Si es obligatoria, mostrar de inmediato el modal bloqueante (sin posibilidad de omitir)
+        if (isMandatory) {
+          if (_showInteractiveTour) {
+            setState(() => _showInteractiveTour = false);
+          }
+          showUpdateDialog(context, release, forceMandatory: true);
+          return;
+        }
+
+        // 3. Si es opcional, mostrar aviso in-app con alto contraste una sola vez por versión
         if (_lastInAppPromptTag != release.tagName) {
           _lastInAppPromptTag = release.tagName;
           AppSnackBar.show(

@@ -1,0 +1,167 @@
+name: Notify Android Users via Firebase FCM on Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Etiqueta de la release (ej. v1.5.1)"
+        required: true
+        type: string
+      mandatory:
+        description: "¿Actualización obligatoria (bloqueante hasta actualizar)?"
+        required: false
+        default: false
+        type: boolean
+      min_version:
+        description: "Versión mínima soportada opcional (ej. 1.5.0)"
+        required: false
+        default: ""
+        type: string
+      notes_preview:
+        description: "Resumen breve para la notificación (opcional)"
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  send-fcm-push:
+    name: Send FCM Push Notification to berea_updates
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || (github.event.release.draft == false && github.event.release.prerelease == false)
+
+    steps:
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install google-auth and requests
+        run: pip install --quiet google-auth requests
+
+      - name: Send High-Priority FCM Data Message
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_NAME: ${{ github.event.release.name }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+          INPUT_TAG: ${{ github.event.inputs.tag_name }}
+          INPUT_MANDATORY: ${{ github.event.inputs.mandatory }}
+          INPUT_MIN_VERSION: ${{ github.event.inputs.min_version }}
+          INPUT_NOTES: ${{ github.event.inputs.notes_preview }}
+        run: |
+          python - << 'EOF'
+          import json
+          import os
+          import re
+          import sys
+          import requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+
+          raw_sa = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
+          if not raw_sa:
+              print("::error::Secret FIREBASE_SERVICE_ACCOUNT no está configurado en GitHub Actions.")
+              sys.exit(1)
+
+          sa_info = json.loads(raw_sa)
+          project_id = sa_info.get("project_id")
+          if not project_id:
+              print("::error::project_id faltante en FIREBASE_SERVICE_ACCOUNT.")
+              sys.exit(1)
+
+          event_name = os.environ.get("EVENT_NAME", "")
+          if event_name == "workflow_dispatch":
+              tag_name = os.environ.get("INPUT_TAG", "").strip()
+              is_mandatory = os.environ.get("INPUT_MANDATORY", "false").lower() == "true"
+              min_version = os.environ.get("INPUT_MIN_VERSION", "").strip()
+              notes_preview = os.environ.get("INPUT_NOTES", "").strip()
+          else:
+              tag_name = os.environ.get("RELEASE_TAG", "").strip()
+              body = os.environ.get("RELEASE_BODY", "")
+              is_mandatory = bool(
+                  re.search(
+                      r"<!--\s*(?:UPDATE_POLICY\s*:\s*MANDATORY|MANDATORY\s*:\s*true)\s*-->",
+                      body,
+                      re.IGNORECASE,
+                  )
+              )
+              min_match = re.search(
+                  r"<!--\s*MIN_VERSION\s*:\s*([vV]?\d+(?:\.\d+)*(?:\+\d+)?)\s*-->",
+                  body,
+                  re.IGNORECASE,
+              )
+              min_version = min_match.group(1).lstrip("vV").strip() if min_match else ""
+
+              # Extraer vista previa limpia de las notas sin comentarios HTML ni Markdown pesado
+              cleaned = re.sub(r"<!--[\s\S]*?-->", "", body)
+              preview_lines = []
+              for line in cleaned.splitlines():
+                  s = re.sub(r"^#+\s*", "", line).replace("**", "").strip()
+                  s = re.sub(r"^[\-\*]\s+", "• ", s)
+                  if not s or s.startswith(">") or s.startswith("---") or s.startswith("|"):
+                      continue
+                  preview_lines.append(s)
+                  if len(preview_lines) >= 3:
+                      break
+              notes_preview = "\n".join(preview_lines)[:280]
+
+          version = tag_name.lstrip("vV")
+          if not notes_preview:
+              if is_mandatory:
+                  notes_preview = (
+                      "Actualización obligatoria requerida para continuar. "
+                      "Tus notas, marcadores y resaltados están 100% seguros."
+                  )
+              else:
+                  notes_preview = "Nueva versión disponible con mejoras de estudio bíblico e interlineal."
+
+          title = (
+              f"⚠️ Actualización obligatoria {tag_name}"
+              if is_mandatory
+              else f"Nueva actualización {tag_name} disponible"
+          )
+
+          credentials = service_account.Credentials.from_service_account_info(
+              sa_info,
+              scopes=["https://www.googleapis.com/auth/firebase.messaging"],
+          )
+          credentials.refresh(Request())
+
+          fcm_url = f"https://fcm.googleapis.com/v1/projects/{project_id}/messages:send"
+          payload = {
+              "message": {
+                  "topic": "berea_updates",
+                  "android": {
+                      "priority": "HIGH",
+                      "ttl": "604800s",
+                  },
+                  "data": {
+                      "type": "ota_update",
+                      "tagName": tag_name,
+                      "version": version,
+                      "mandatory": "true" if is_mandatory else "false",
+                      "minVersion": min_version,
+                      "title": title,
+                      "notesPreview": notes_preview,
+                  },
+              }
+          }
+
+          print(f"[FCM] Enviando push a tópico 'berea_updates' -> tag={tag_name}, mandatory={is_mandatory}, minVersion={min_version!r}")
+          resp = requests.post(
+              fcm_url,
+              headers={
+                  "Authorization": f"Bearer {credentials.token}",
+                  "Content-Type": "application/json; charset=UTF-8",
+              },
+              json=payload,
+              timeout=20,
+          )
+          print(f"[FCM] HTTP {resp.status_code}: {resp.text}")
+          if resp.status_code != 200:
+              sys.exit(1)
+          print("[FCM] Notificación push enviada exitosamente.")
+          EOF
