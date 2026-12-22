@@ -85,11 +85,30 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      // Al volver a la app o reconectar pantalla/red, verificar si venció la ventana de enfriamiento (5 min)
+      // 1. Verificar de inmediato si llegó un push FCM obligatorio mientras la app estaba en segundo plano
+      _enforcePendingMandatoryIfAny();
+
+      // 2. Al volver a la app o reconectar pantalla/red, verificar si venció la ventana de enfriamiento (5 min)
       if (UpdateService.instance.canCheckSilently(minCooldown: const Duration(minutes: 5))) {
         _checkUpdateSilently();
       }
     }
+  }
+
+  Future<void> _enforcePendingMandatoryIfAny() async {
+    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
+    try {
+      final pendingMandatory = await UpdateService.instance.getPendingMandatoryRelease();
+      if (!mounted || pendingMandatory == null) return;
+      if (_showInteractiveTour) {
+        setState(() => _showInteractiveTour = false);
+      }
+      showUpdateDialog(
+        context,
+        pendingMandatory,
+        forceMandatory: true,
+      );
+    } catch (_) {}
   }
 
   /// Permite iniciar o repetir manualmente la guía visual interactiva en cualquier momento

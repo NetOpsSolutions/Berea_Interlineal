@@ -96,6 +96,9 @@ class UpdateService extends ChangeNotifier {
     Map<String, dynamic> pushMap,
     DeviceArchitecture arch,
   ) async {
+    final rawTag = pushMap['tagName']?.toString().trim() ?? '';
+    final rawVer = pushMap['version']?.toString().trim() ??
+        rawTag.replaceFirst(RegExp(r'^[vV]'), '');
     final pushMandatory = pushMap['isMandatory'] == true ||
         pushMap['mandatory'] == true ||
         pushMap['mandatory']?.toString().toLowerCase() == 'true';
@@ -104,10 +107,17 @@ class UpdateService extends ChangeNotifier {
 
     try {
       final checkRes = await checkForUpdates(isManual: true);
-      if (checkRes.releaseInfo != null) {
-        final merged = checkRes.releaseInfo!.copyWithPolicy(
-          isMandatory: checkRes.releaseInfo!.isMandatory || pushMandatory,
-          minSupportedVersion: checkRes.releaseInfo!.minSupportedVersion ??
+      final ghRelease = checkRes.releaseInfo;
+      // Solo adoptar la release de GitHub si corresponde a la versión anunciada por el push
+      // (o una aún más nueva) y es más reciente que la instalada, evitando que el caché
+      // de GitHub sobrescriba un push recién publicado con una versión anterior.
+      final ghMatchesOrExceedsPush = ghRelease != null &&
+          isRemoteVersionNewer(_cachedVersion, ghRelease.version) &&
+          (rawVer.isEmpty || !isRemoteVersionNewer(ghRelease.version, rawVer));
+      if (ghMatchesOrExceedsPush) {
+        final merged = ghRelease.copyWithPolicy(
+          isMandatory: ghRelease.isMandatory || pushMandatory,
+          minSupportedVersion: ghRelease.minSupportedVersion ??
               ((pushMinVer != null && pushMinVer.isNotEmpty) ? pushMinVer : null),
         );
         await cacheMandatoryReleaseIfNeeded(merged);
@@ -117,10 +127,7 @@ class UpdateService extends ChangeNotifier {
       debugPrint('[UpdateService] No se pudo hidratar push desde GitHub: $e');
     }
 
-    // Fallback offline o si GitHub aún no propagó el asset: mostrar modal con los datos del push
-    final rawTag = pushMap['tagName']?.toString().trim() ?? '';
-    final rawVer = pushMap['version']?.toString().trim() ??
-        rawTag.replaceFirst(RegExp(r'^[vV]'), '');
+    // Fallback si está offline o si el CDN de GitHub aún no propagó el release del push
     final cleanTag = rawTag.isNotEmpty ? rawTag : (rawVer.isNotEmpty ? 'v$rawVer' : 'Nueva versión');
     final notes = pushMap['notesPreview']?.toString().trim() ??
         pushMap['releaseNotes']?.toString().trim() ??
@@ -557,7 +564,8 @@ class UpdateService extends ChangeNotifier {
             return res;
           }
         } else {
-          await clearCachedMandatoryRelease();
+          // Solo limpiar un bloqueo obligatorio en caché si la versión instalada ya cumple
+          // con la versión obligatoria pendiente (protege frente a retraso de propagación de GitHub).
           final res = UpdateCheckResult(
             status: UpdateStatus.upToDate,
             currentVersion: _cachedVersion,
