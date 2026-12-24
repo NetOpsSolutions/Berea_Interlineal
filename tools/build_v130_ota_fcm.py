@@ -111,8 +111,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   final GlobalKey<BibleScreenState> _bibleKey = GlobalKey<BibleScreenState>();
   Timer? _updateTimer;
   Timer? _periodicUpdateTimer;
+  Timer? _preloadWatchTimer;
   StreamSubscription<AppReleaseInfo>? _notificationTapSub;
   String? _lastInAppPromptTag;
+  String? _watchingPreloadVersion;
 
   @override
   void initState() {
@@ -126,6 +128,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _updateTimer?.cancel();
     _periodicUpdateTimer?.cancel();
+    _preloadWatchTimer?.cancel();
     _notificationTapSub?.cancel();
     super.dispose();
   }
@@ -145,7 +148,21 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     try {
       final pendingMandatory = await UpdateService.instance.getPendingMandatoryRelease();
       if (!mounted || pendingMandatory == null) return;
-      showUpdateDialog(context, pendingMandatory, forceMandatory: true);
+      final preloaded = await UpdateService.instance.getPreloadedApkForVersion(pendingMandatory.version);
+      if (!mounted) return;
+      if (preloaded != null) {
+        showUpdateDialog(context, pendingMandatory, forceMandatory: true);
+        return;
+      }
+      final onWifi = await UpdateService.instance.isOnUnmeteredWifi();
+      if (!mounted) return;
+      if (onWifi) {
+        await UpdateService.instance.triggerWifiPreloadIfAvailable();
+        if (!mounted) return;
+        _watchBackgroundPreloadAndNotify(pendingMandatory, isMandatory: true);
+      } else {
+        showUpdateDialog(context, pendingMandatory, forceMandatory: true);
+      }
     } catch (_) {}
   }
 
@@ -198,8 +215,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final pendingMandatory = await UpdateService.instance.getPendingMandatoryRelease();
       if (!mounted) return;
       if (pendingMandatory != null) {
-        showUpdateDialog(context, pendingMandatory, forceMandatory: true);
-        return;
+        final preloaded = await UpdateService.instance.getPreloadedApkForVersion(pendingMandatory.version);
+        if (!mounted) return;
+        if (preloaded != null) {
+          showUpdateDialog(context, pendingMandatory, forceMandatory: true);
+          return;
+        }
+        final onWifi = await UpdateService.instance.isOnUnmeteredWifi();
+        if (!mounted) return;
+        if (onWifi) {
+          await UpdateService.instance.triggerWifiPreloadIfAvailable();
+          if (!mounted) return;
+          _watchBackgroundPreloadAndNotify(pendingMandatory, isMandatory: true);
+        } else {
+          showUpdateDialog(context, pendingMandatory, forceMandatory: true);
+          return;
+        }
       }
 
       // 3. Solicitar permiso de notificaciones en Android 13+
@@ -244,17 +275,53 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           UpdateService.isRemoteVersionNewer,
         );
 
-        // 1. Publicar notificación amigable en la bandeja nativa de Android
+        // 1. Si ya está descargada y verificada (SHA-256), avisar e invitar a instalar en 1 toque
+        final preloaded = await UpdateService.instance.getPreloadedApkForVersion(release.version);
+        if (!mounted) return;
+        if (preloaded != null) {
+          await UpdateService.instance.showSystemUpdateNotification(release);
+          if (!mounted) return;
+          if (isMandatory) {
+            showUpdateDialog(context, release, forceMandatory: true);
+            return;
+          }
+          if (_lastInAppPromptTag != release.tagName) {
+            _lastInAppPromptTag = release.tagName;
+            AppSnackBar.show(
+              context,
+              icon: Icons.bolt_rounded,
+              tone: AppSnackBarTone.success,
+              message: 'Berea Interlineal ${release.tagName} lista para instalar',
+              actionLabel: 'INSTALAR',
+              duration: const Duration(seconds: 10),
+              onAction: () {
+                showUpdateDialog(context, release);
+              },
+            );
+          }
+          return;
+        }
+
+        // 2. Si la app está abierta y hay Wi-Fi: mostrar únicamente el aviso de descarga
+        //    en segundo plano, y al concluir mostrar la notificación y el modal de instalar.
+        final onWifi = await UpdateService.instance.isOnUnmeteredWifi();
+        if (!mounted) return;
+        if (onWifi) {
+          await UpdateService.instance.triggerWifiPreloadIfAvailable();
+          if (!mounted) return;
+          _watchBackgroundPreloadAndNotify(release, isMandatory: isMandatory);
+          return;
+        }
+
+        // 3. Fallback en datos móviles (sin Wi-Fi): avisar al usuario para que decida descargar
         await UpdateService.instance.showSystemUpdateNotification(release);
         if (!mounted) return;
 
-        // 2. Si la actualización es obligatoria, abrir de inmediato el modal bloqueante con las notas
         if (isMandatory) {
           showUpdateDialog(context, release, forceMandatory: true);
           return;
         }
 
-        // 3. Si es opcional, mostrar aviso in-app de alto contraste
         if (_lastInAppPromptTag != release.tagName) {
           _lastInAppPromptTag = release.tagName;
           AppSnackBar.show(
@@ -271,6 +338,64 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         }
       }
     } catch (_) {}
+  }
+
+  void _watchBackgroundPreloadAndNotify(
+    AppReleaseInfo release, {
+    required bool isMandatory,
+  }) {
+    if (_watchingPreloadVersion == release.version) return;
+    _watchingPreloadVersion = release.version;
+    _preloadWatchTimer?.cancel();
+
+    AppSnackBar.show(
+      context,
+      icon: Icons.downloading_rounded,
+      tone: AppSnackBarTone.info,
+      message: 'Descargando actualización ${release.tagName} en segundo plano...',
+      duration: const Duration(seconds: 6),
+    );
+
+    int ticks = 0;
+    _preloadWatchTimer = Timer.periodic(const Duration(seconds: 2), (timer) async {
+      ticks++;
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final preloaded = await UpdateService.instance.getPreloadedApkForVersion(release.version);
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (preloaded != null) {
+        timer.cancel();
+        _watchingPreloadVersion = null;
+        if (isMandatory) {
+          showUpdateDialog(context, release, forceMandatory: true);
+        } else {
+          AppSnackBar.show(
+            context,
+            icon: Icons.bolt_rounded,
+            tone: AppSnackBarTone.success,
+            message: 'Actualización ${release.tagName} descargada y lista para instalar',
+            actionLabel: 'INSTALAR',
+            duration: const Duration(seconds: 12),
+            onAction: () {
+              showUpdateDialog(context, release);
+            },
+          );
+        }
+        return;
+      }
+      if (ticks >= 90) {
+        timer.cancel();
+        _watchingPreloadVersion = null;
+        if (isMandatory) {
+          showUpdateDialog(context, release, forceMandatory: true);
+        }
+      }
+    });
   }
 
   void _navigateToVerse(String bookId, int chapter, int verse) {

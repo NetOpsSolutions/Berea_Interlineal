@@ -336,6 +336,9 @@ class MainActivity : FlutterActivity() {
                     UpdateReminderWorker.enqueueWifiPreloadNow(this)
                     result.success(true)
                 }
+                "isOnUnmeteredWifi" -> {
+                    result.success(BereaUpdateNotificationHelper.isOnUnmeteredWifi(this))
+                }
                 "triggerReminderCheckNow" -> {
                     UpdateReminderWorker.triggerImmediateCheck(this)
                     result.success(true)

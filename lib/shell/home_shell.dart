@@ -60,8 +60,10 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Timer? _updateTimer;
   Timer? _periodicUpdateTimer;
   Timer? _autoTourTimer;
+  Timer? _preloadWatchTimer;
   StreamSubscription<AppReleaseInfo>? _notificationTapSub;
   String? _lastInAppPromptTag;
+  String? _watchingPreloadVersion;
 
   bool _showInteractiveTour = false;
   String _tourVersionLabel = UpdateService.fallbackVersion;
@@ -79,6 +81,7 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _updateTimer?.cancel();
     _periodicUpdateTimer?.cancel();
     _autoTourTimer?.cancel();
+    _preloadWatchTimer?.cancel();
     _notificationTapSub?.cancel();
     super.dispose();
   }
@@ -101,14 +104,27 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     try {
       final pendingMandatory = await UpdateService.instance.getPendingMandatoryRelease();
       if (!mounted || pendingMandatory == null) return;
-      if (_showInteractiveTour) {
-        setState(() => _showInteractiveTour = false);
+      final preloaded = await UpdateService.instance.getPreloadedApkForVersion(pendingMandatory.version);
+      if (!mounted) return;
+      if (preloaded != null) {
+        if (_showInteractiveTour) {
+          setState(() => _showInteractiveTour = false);
+        }
+        showUpdateDialog(context, pendingMandatory, forceMandatory: true);
+        return;
       }
-      showUpdateDialog(
-        context,
-        pendingMandatory,
-        forceMandatory: true,
-      );
+      final onWifi = await UpdateService.instance.isOnUnmeteredWifi();
+      if (!mounted) return;
+      if (onWifi) {
+        await UpdateService.instance.triggerWifiPreloadIfAvailable();
+        if (!mounted) return;
+        _watchBackgroundPreloadAndNotify(pendingMandatory, isMandatory: true);
+      } else {
+        if (_showInteractiveTour) {
+          setState(() => _showInteractiveTour = false);
+        }
+        showUpdateDialog(context, pendingMandatory, forceMandatory: true);
+      }
     } catch (_) {}
   }
 
@@ -175,12 +191,22 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final pendingMandatory = await UpdateService.instance.getPendingMandatoryRelease();
       if (!mounted) return;
       if (pendingMandatory != null) {
-        showUpdateDialog(
-          context,
-          pendingMandatory,
-          forceMandatory: true,
-        );
-        return;
+        final preloaded = await UpdateService.instance.getPreloadedApkForVersion(pendingMandatory.version);
+        if (!mounted) return;
+        if (preloaded != null) {
+          showUpdateDialog(context, pendingMandatory, forceMandatory: true);
+          return;
+        }
+        final onWifi = await UpdateService.instance.isOnUnmeteredWifi();
+        if (!mounted) return;
+        if (onWifi) {
+          await UpdateService.instance.triggerWifiPreloadIfAvailable();
+          if (!mounted) return;
+          _watchBackgroundPreloadAndNotify(pendingMandatory, isMandatory: true);
+        } else {
+          showUpdateDialog(context, pendingMandatory, forceMandatory: true);
+          return;
+        }
       }
 
       // 3. Solicitar permiso de notificaciones en Android 13+ de forma amigable
@@ -242,11 +268,54 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           UpdateService.isRemoteVersionNewer,
         );
 
-        // 1. Publicar en el Centro de Notificaciones nativo de Android
+        // 1. Verificar si la actualización ya está descargada y verificada (SHA-256) en caché
+        final preloaded = await UpdateService.instance.getPreloadedApkForVersion(release.version);
+        if (!mounted) return;
+
+        if (preloaded != null) {
+          // Ya está lista: publicar notificación de "lista para instalar" y abrir directo para instalar en 1 toque
+          await UpdateService.instance.showSystemUpdateNotification(release);
+          if (!mounted) return;
+          if (isMandatory) {
+            if (_showInteractiveTour) {
+              setState(() => _showInteractiveTour = false);
+            }
+            showUpdateDialog(context, release, forceMandatory: true);
+            return;
+          }
+          if (_lastInAppPromptTag != release.tagName) {
+            _lastInAppPromptTag = release.tagName;
+            AppSnackBar.show(
+              context,
+              icon: Icons.bolt_rounded,
+              tone: AppSnackBarTone.success,
+              message: 'Berea Interlineal ${release.tagName} lista para instalar',
+              actionLabel: 'INSTALAR',
+              duration: const Duration(seconds: 10),
+              onAction: () {
+                showUpdateDialog(context, release);
+              },
+            );
+          }
+          return;
+        }
+
+        // 2. Si la app está abierta y hay Wi-Fi, NO interrumpimos con "descargar ahora":
+        //    solo mostramos un aviso discreto de que se está descargando en segundo plano
+        //    y al finalizar mostramos la notificación y el modal listo para instalar en 1 toque.
+        final onWifi = await UpdateService.instance.isOnUnmeteredWifi();
+        if (!mounted) return;
+        if (onWifi) {
+          await UpdateService.instance.triggerWifiPreloadIfAvailable();
+          if (!mounted) return;
+          _watchBackgroundPreloadAndNotify(release, isMandatory: isMandatory);
+          return;
+        }
+
+        // 3. Fallback en datos móviles (sin Wi-Fi): avisar al usuario para que decida si descargar
         await UpdateService.instance.showSystemUpdateNotification(release);
         if (!mounted) return;
 
-        // 2. Si es obligatoria, mostrar de inmediato el modal bloqueante (sin posibilidad de omitir)
         if (isMandatory) {
           if (_showInteractiveTour) {
             setState(() => _showInteractiveTour = false);
@@ -255,7 +324,6 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           return;
         }
 
-        // 3. Si es opcional, mostrar aviso in-app con alto contraste una sola vez por versión
         if (_lastInAppPromptTag != release.tagName) {
           _lastInAppPromptTag = release.tagName;
           AppSnackBar.show(
@@ -272,6 +340,68 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         }
       }
     } catch (_) {}
+  }
+
+  void _watchBackgroundPreloadAndNotify(
+    AppReleaseInfo release, {
+    required bool isMandatory,
+  }) {
+    if (_watchingPreloadVersion == release.version) return;
+    _watchingPreloadVersion = release.version;
+    _preloadWatchTimer?.cancel();
+
+    AppSnackBar.show(
+      context,
+      icon: Icons.downloading_rounded,
+      tone: AppSnackBarTone.info,
+      message: 'Descargando actualización ${release.tagName} en segundo plano...',
+      duration: const Duration(seconds: 6),
+    );
+
+    int ticks = 0;
+    _preloadWatchTimer = Timer.periodic(const Duration(seconds: 2), (timer) async {
+      ticks++;
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final preloaded = await UpdateService.instance.getPreloadedApkForVersion(release.version);
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (preloaded != null) {
+        timer.cancel();
+        _watchingPreloadVersion = null;
+        if (isMandatory) {
+          if (_showInteractiveTour) {
+            setState(() => _showInteractiveTour = false);
+          }
+          showUpdateDialog(context, release, forceMandatory: true);
+        } else {
+          AppSnackBar.show(
+            context,
+            icon: Icons.bolt_rounded,
+            tone: AppSnackBarTone.success,
+            message: 'Actualización ${release.tagName} descargada y lista para instalar',
+            actionLabel: 'INSTALAR',
+            duration: const Duration(seconds: 12),
+            onAction: () {
+              showUpdateDialog(context, release);
+            },
+          );
+        }
+        return;
+      }
+      // Si después de 3 minutos no pudo completar en Wi-Fi, caer al modal manual si es obligatoria
+      if (ticks >= 90) {
+        timer.cancel();
+        _watchingPreloadVersion = null;
+        if (isMandatory) {
+          showUpdateDialog(context, release, forceMandatory: true);
+        }
+      }
+    });
   }
 
   void _navigateToVerse(String bookId, int chapter, int verse) {

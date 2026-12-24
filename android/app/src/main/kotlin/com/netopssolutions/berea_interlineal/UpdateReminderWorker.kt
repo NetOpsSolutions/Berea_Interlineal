@@ -59,6 +59,29 @@ object BereaUpdateNotificationHelper {
         }
     }
 
+    fun isOnUnmeteredWifi(context: Context): Boolean {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val net = cm.activeNetwork ?: return false
+                val caps = cm.getNetworkCapabilities(net) ?: return false
+                val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                val notMetered = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                val isWifiOrEthernet = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                hasInternet && (notMetered || isWifiOrEthernet)
+            } else {
+                @Suppress("DEPRECATION")
+                val info = cm.activeNetworkInfo
+                @Suppress("DEPRECATION")
+                info != null && info.isConnected && info.type == ConnectivityManager.TYPE_WIFI
+            }
+        } catch (e: Exception) {
+            Log.w("BereaReminder", "No se pudo verificar estado Wi-Fi: ${e.message}")
+            false
+        }
+    }
+
     fun ensureNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -338,7 +361,7 @@ class UpdateReminderWorker(
                     .build()
                 WorkManager.getInstance(context).enqueueUniqueWork(
                     UNIQUE_WIFI_PRELOAD_NAME,
-                    ExistingWorkPolicy.REPLACE,
+                    ExistingWorkPolicy.KEEP,
                     oneTime
                 )
                 Log.d(TAG, "Pre-descarga silenciosa en Wi-Fi encolada ($UNIQUE_WIFI_PRELOAD_NAME)")
@@ -466,7 +489,7 @@ class UpdateReminderWorker(
                 val existingSize = (existingPreload["sizeBytes"] as? Long) ?: apkSizeBytes
                 preloadedSizeStr = formatBytes(existingSize)
                 Log.d(TAG, "APK v$candidateVersion ya estaba pre-descargado y verificado en caché.")
-            } else if (apkDownloadUrl.isNotEmpty() && apkFileName.isNotEmpty() && isOnUnmeteredWifi()) {
+            } else if (apkDownloadUrl.isNotEmpty() && apkFileName.isNotEmpty() && BereaUpdateNotificationHelper.isOnUnmeteredWifi(applicationContext)) {
                 Log.d(TAG, "Wi-Fi detectado: iniciando pre-descarga silenciosa de $apkFileName ($preloadedSizeStr)...")
                 val downloaded = preloadApkSilently(
                     apkFileName = apkFileName,

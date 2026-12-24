@@ -97,19 +97,25 @@ class BereaFirebaseMessagingService : FirebaseMessagingService() {
                 .apply()
         }
 
-        // Disparar de inmediato la pre-descarga silenciosa condicionada a Wi-Fi:
-        // apenas se publica una versión, si el teléfono está en Wi-Fi comienza a descargar
-        // el APK verificado con SHA-256 automáticamente en segundo plano.
+        // Disparar de inmediato la pre-descarga silenciosa condicionada a Wi-Fi.
         UpdateReminderWorker.enqueueWifiPreloadNow(this)
 
-        BereaUpdateNotificationHelper.showNotification(
-            context = this,
-            tagName = tagName,
-            version = version,
-            notesPreview = notesPreview,
-            isMandatory = isMandatory,
-            payloadJson = payloadJson,
-            customTitle = rawTitle.takeIf { it.isNotEmpty() },
-        )
+        // Si el teléfono ya está en Wi-Fi, no interrumpimos con un aviso prematuro de "descargar":
+        // el worker descargará el APK silenciosamente y mostrará la notificación únicamente cuando
+        // esté 100% descargado y verificado ("¡Berea Interlineal lista para instalar!").
+        // Si está en datos móviles (sin Wi-Fi), sí avisamos de inmediato.
+        if (!BereaUpdateNotificationHelper.isOnUnmeteredWifi(this)) {
+            BereaUpdateNotificationHelper.showNotification(
+                context = this,
+                tagName = tagName,
+                version = version,
+                notesPreview = notesPreview,
+                isMandatory = isMandatory,
+                payloadJson = payloadJson,
+                customTitle = rawTitle.takeIf { it.isNotEmpty() },
+            )
+        } else {
+            Log.d(TAG, "En Wi-Fi: descarga silenciosa iniciada; se notificará cuando el APK esté listo para instalar.")
+        }
     }
 }

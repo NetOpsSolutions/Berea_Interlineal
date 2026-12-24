@@ -190,6 +190,17 @@ class UpdateService extends ChangeNotifier {
     }
   }
 
+  /// Indica si el teléfono está conectado actualmente a una red Wi-Fi sin medición.
+  Future<bool> isOnUnmeteredWifi() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('isOnUnmeteredWifi');
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Retorna la metadata del APK pre-descargado y verificado con SHA-256 en caché
   /// únicamente si coincide exactamente con [targetVersion] y el archivo existe en disco.
   Future<Map<String, dynamic>?> getPreloadedApkForVersion(String targetVersion) async {
