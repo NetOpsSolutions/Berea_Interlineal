@@ -66,6 +66,11 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createUpdateNotificationChannel()
+        try {
+            NotificationManagerCompat.from(this)
+                .cancel(BereaPackageReplacedReceiver.NOTIFICATION_ID_UPDATED)
+        } catch (_: Exception) {
+        }
         subscribeToFcmUpdatesTopic()
         UpdateReminderWorker.schedulePeriodic12h(this)
         UpdateReminderWorker.enqueueWifiPreloadNow(this)

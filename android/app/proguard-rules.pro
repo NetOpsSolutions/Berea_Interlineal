@@ -45,3 +45,4 @@
 -keep class com.netopssolutions.berea_interlineal.UpdateReminderWorker { *; }
 -keep class com.netopssolutions.berea_interlineal.BereaFirebaseMessagingService { *; }
 -keep class com.netopssolutions.berea_interlineal.BereaInstallResultReceiver { *; }
+-keep class com.netopssolutions.berea_interlineal.BereaPackageReplacedReceiver { *; }

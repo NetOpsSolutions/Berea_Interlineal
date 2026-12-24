@@ -45,6 +45,7 @@ DIRECT_COPY_FILES = [
     "android/app/src/main/kotlin/com/netopssolutions/berea_interlineal/BereaFirebaseMessagingService.kt",
     "android/app/src/main/kotlin/com/netopssolutions/berea_interlineal/UpdateReminderWorker.kt",
     "android/app/src/main/kotlin/com/netopssolutions/berea_interlineal/BereaInstallResultReceiver.kt",
+    "android/app/src/main/kotlin/com/netopssolutions/berea_interlineal/BereaPackageReplacedReceiver.kt",
     "assets/images/berea_interlineal_icon.jpg",
     "lib/core/theme.dart",
     "lib/core/update/update_model.dart",

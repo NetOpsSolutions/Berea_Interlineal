@@ -50,6 +50,15 @@
             android:name=".BereaInstallResultReceiver"
             android:exported="false" />
 
+        <!-- Receptor post-actualización: intenta reabrir la app y muestra aviso "Actualizada" -->
+        <receiver
+            android:name=".BereaPackageReplacedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Firebase Cloud Messaging: servicio de notificaciones push de actualizaciones OTA -->
         <service
             android:name=".BereaFirebaseMessagingService"
