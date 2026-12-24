@@ -282,6 +282,13 @@ class _UpdateModalSheetState extends State<UpdateModalSheet> {
       if (!mounted) return;
       setState(() => _status = UpdateStatus.installing);
       await UpdateService.instance.installApk(_downloadedApkPath!);
+      // Restaurar el botón a «Instalar Ahora» tras abrir el diálogo nativo para que,
+      // si el usuario cancela el diálogo de Android, pueda volver a intentarlo sin quedar bloqueado.
+      Future.delayed(const Duration(seconds: 2), () {
+        if (mounted && _status == UpdateStatus.installing) {
+          setState(() => _status = UpdateStatus.downloadCompleted);
+        }
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {

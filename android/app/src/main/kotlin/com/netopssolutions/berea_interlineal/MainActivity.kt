@@ -6,10 +6,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import androidx.annotation.NonNull
@@ -17,13 +20,13 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
 
 class MainActivity : FlutterActivity() {
     companion object {
@@ -34,6 +37,25 @@ class MainActivity : FlutterActivity() {
         private const val ACTION_OPEN_OTA_UPDATE = "com.netopssolutions.berea_interlineal.ACTION_OPEN_OTA_UPDATE"
         private const val EXTRA_OTA_PAYLOAD = "ota_payload"
         private const val FCM_UPDATES_TOPIC = "berea_updates"
+
+        @Volatile
+        private var activeChannel: MethodChannel? = null
+
+        fun dispatchInstallResult(success: Boolean, cancelled: Boolean, message: String) {
+            Handler(Looper.getMainLooper()).post {
+                try {
+                    activeChannel?.invokeMethod(
+                        "onInstallResult",
+                        mapOf(
+                            "success" to success,
+                            "cancelled" to cancelled,
+                            "message" to message,
+                        ),
+                    )
+                } catch (_: Exception) {
+                }
+            }
+        }
     }
 
     private var methodChannel: MethodChannel? = null
@@ -156,6 +178,7 @@ class MainActivity : FlutterActivity() {
 
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         methodChannel = channel
+        activeChannel = channel
 
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -361,26 +384,73 @@ class MainActivity : FlutterActivity() {
                         result.error("INVALID_PATH", "Ruta de archivo no especificada", null)
                         return@setMethodCallHandler
                     }
-                    try {
-                        val file = File(filePath)
-                        if (!file.exists()) {
-                            result.error("FILE_NOT_FOUND", "El instalador APK no existe en $filePath", null)
-                            return@setMethodCallHandler
-                        }
-
-                        val authority = "$packageName.fileprovider"
-                        val apkUri = FileProvider.getUriForFile(this, authority, file)
-
-                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(apkUri, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        startActivity(installIntent)
-                        result.success(true)
-                    } catch (e: Exception) {
-                        result.error("INSTALL_ERROR", e.message, null)
+                    val file = File(filePath)
+                    if (!file.exists() || file.length() <= 0L) {
+                        result.error("FILE_NOT_FOUND", "El instalador APK no existe en $filePath", null)
+                        return@setMethodCallHandler
                     }
+
+                    // Usar PackageInstaller.Session nativo en hilo secundario (compatible Android 7–16,
+                    // evita el bug de Android 15 "Session was abandoned" de Intent.ACTION_VIEW).
+                    Thread {
+                        var session: PackageInstaller.Session? = null
+                        try {
+                            val installer = packageManager.packageInstaller
+                            val params = PackageInstaller.SessionParams(
+                                PackageInstaller.SessionParams.MODE_FULL_INSTALL
+                            ).apply {
+                                setSize(file.length())
+                                setAppPackageName(packageName)
+                            }
+                            val sessionId = installer.createSession(params)
+                            session = installer.openSession(sessionId)
+
+                            FileInputStream(file).use { input ->
+                                session.openWrite("berea_update.apk", 0, file.length()).use { out ->
+                                    val buffer = ByteArray(65536)
+                                    while (true) {
+                                        val read = input.read(buffer)
+                                        if (read == -1) break
+                                        out.write(buffer, 0, read)
+                                    }
+                                    session.fsync(out)
+                                }
+                            }
+
+                            val callbackIntent = Intent(this, BereaInstallResultReceiver::class.java).apply {
+                                action = BereaInstallResultReceiver.ACTION_INSTALL_RESULT
+                            }
+                            val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                            } else {
+                                PendingIntent.FLAG_UPDATE_CURRENT
+                            }
+                            val pendingIntent = PendingIntent.getBroadcast(
+                                this,
+                                sessionId,
+                                callbackIntent,
+                                pendingFlags
+                            )
+
+                            session.commit(pendingIntent.intentSender)
+                            session.close()
+                            session = null
+
+                            Handler(Looper.getMainLooper()).post {
+                                result.success(true)
+                            }
+                        } catch (e: Exception) {
+                            try {
+                                session?.abandon()
+                                session?.close()
+                            } catch (_: Exception) {
+                            }
+                            Log.e("BereaInstaller", "Error en PackageInstaller.Session: ${e.message}")
+                            Handler(Looper.getMainLooper()).post {
+                                result.error("INSTALL_ERROR", e.message, null)
+                            }
+                        }
+                    }.start()
                 }
                 "openUrl" -> {
                     val url = call.argument<String>("url")

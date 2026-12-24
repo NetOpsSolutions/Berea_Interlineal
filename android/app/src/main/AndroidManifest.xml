@@ -45,6 +45,11 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Receptor explícito para resultados de PackageInstaller.Session (Android 14/15/16) -->
+        <receiver
+            android:name=".BereaInstallResultReceiver"
+            android:exported="false" />
+
         <!-- Firebase Cloud Messaging: servicio de notificaciones push de actualizaciones OTA -->
         <service
             android:name=".BereaFirebaseMessagingService"
