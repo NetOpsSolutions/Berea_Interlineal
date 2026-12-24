@@ -130,6 +130,7 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
     UpdateService.instance.initializeNotificationBridge();
     UpdateService.instance.ensureFcmSubscribed();
+    UpdateService.instance.ensurePeriodicReminderScheduled();
 
     _notificationTapSub = UpdateService.instance.onNotificationTapStream.listen((release) {
       if (!mounted) return;

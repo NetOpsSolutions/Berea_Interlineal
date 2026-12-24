@@ -70,14 +70,8 @@ class BereaFirebaseMessagingService : FirebaseMessagingService() {
                 }
             }
         }
-        val title = data["title"]?.trim().orEmpty().ifEmpty {
-            notifTitle?.trim().orEmpty().ifEmpty {
-                if (isMandatory) {
-                    "⚠️ Actualización obligatoria $tagName"
-                } else {
-                    "Nueva actualización $tagName disponible"
-                }
-            }
+        val rawTitle = data["title"]?.trim().orEmpty().ifEmpty {
+            notifTitle?.trim().orEmpty()
         }
 
         // Construir payload estructurado para Flutter (MainActivity -> UpdateService)
@@ -85,7 +79,7 @@ class BereaFirebaseMessagingService : FirebaseMessagingService() {
             put("fromPush", true)
             put("tagName", tagName)
             put("version", version)
-            put("title", title)
+            if (rawTitle.isNotEmpty()) put("title", rawTitle)
             put("notesPreview", notesPreview)
             put("isMandatory", isMandatory)
             if (minVersion.isNotEmpty()) {
@@ -103,111 +97,14 @@ class BereaFirebaseMessagingService : FirebaseMessagingService() {
                 .apply()
         }
 
-        showPushNotification(
-            title = title,
+        BereaUpdateNotificationHelper.showNotification(
+            context = this,
             tagName = tagName,
             version = version,
             notesPreview = notesPreview,
             isMandatory = isMandatory,
             payloadJson = payloadJson,
+            customTitle = rawTitle.takeIf { it.isNotEmpty() },
         )
-    }
-
-    private fun hasNotificationPermission(): Boolean {
-        val enabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            enabled && ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            enabled
-        }
-    }
-
-    private fun ensureNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val channel = NotificationChannel(
-                NOTIFICATION_CHANNEL_ID,
-                "Actualizaciones de Berea Interlineal",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Notifica cuando hay nuevas versiones obligatorias u opcionales"
-                enableVibration(true)
-            }
-            manager.createNotificationChannel(channel)
-        }
-    }
-
-    private fun showPushNotification(
-        title: String,
-        tagName: String,
-        version: String,
-        notesPreview: String,
-        isMandatory: Boolean,
-        payloadJson: String,
-    ) {
-        if (!hasNotificationPermission()) {
-            Log.w(TAG, "Permiso POST_NOTIFICATIONS no concedido; se omitió la notificación visual.")
-            return
-        }
-        ensureNotificationChannel()
-
-        val tapIntent = Intent(this, MainActivity::class.java).apply {
-            action = ACTION_OPEN_OTA_UPDATE
-            putExtra(EXTRA_OTA_PAYLOAD, payloadJson)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-
-        val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            NOTIFICATION_ID_OTA,
-            tapIntent,
-            pendingFlags
-        )
-
-        val shortSummary = if (isMandatory) {
-            "Actualización obligatoria $tagName. Pulsa para descargar sin perder tus datos."
-        } else {
-            "Versión $version lista. Pulsa para ver novedades y descargar."
-        }
-
-        val expandedBody = if (isMandatory) {
-            "$notesPreview\n\n⚠️ Esta actualización es obligatoria para continuar. Tus notas, marcadores y resaltados permanecerán intactos."
-        } else {
-            "$notesPreview\n\nPulsa para revisar las notas de la versión y descargar."
-        }
-
-        val accentColor = if (isMandatory) 0xFFB45309.toInt() else 0xFF1F3A93.toInt()
-        val actionText = if (isMandatory) "Actualizar ahora" else "Revisar y descargar"
-
-        try {
-            val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_update)
-                .setColor(accentColor)
-                .setContentTitle(title)
-                .setContentText(shortSummary)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(expandedBody))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setCategory(
-                    if (isMandatory) NotificationCompat.CATEGORY_STATUS
-                    else NotificationCompat.CATEGORY_RECOMMENDATION
-                )
-                .setAutoCancel(true)
-                .setContentIntent(pendingIntent)
-                .addAction(R.drawable.ic_stat_update, actionText, pendingIntent)
-                .build()
-
-            NotificationManagerCompat.from(this).notify(NOTIFICATION_ID_OTA, notification)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "SecurityException mostrando notificación FCM: ${e.message}")
-        }
     }
 }

@@ -118,11 +118,7 @@ jobs:
               else:
                   notes_preview = "Nueva versión disponible con mejoras de estudio bíblico e interlineal."
 
-          title = (
-              f"⚠️ Actualización obligatoria {tag_name}"
-              if is_mandatory
-              else f"Nueva actualización {tag_name} disponible"
-          )
+          title = "✨ ¡No te pierdas las novedades de Berea Interlineal!"
 
           credentials = service_account.Credentials.from_service_account_info(
               sa_info,

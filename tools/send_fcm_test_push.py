@@ -105,11 +105,7 @@ def main():
 
     tag = args.tag.strip()
     version = tag.lstrip("vV")
-    title = (
-        f"⚠️ Actualización obligatoria {tag}"
-        if args.mandatory
-        else f"Nueva actualización {tag} disponible"
-    )
+    title = "✨ ¡No te pierdas las novedades de Berea Interlineal!"
     notes = args.notes.strip() or (
         "Actualización obligatoria requerida para continuar. Tus notas, marcadores y resaltados permanecen 100% intactos."
         if args.mandatory

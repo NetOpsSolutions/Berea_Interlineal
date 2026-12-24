@@ -28,3 +28,19 @@
 
 # Suppress warnings for Play Core deferred components
 -dontwarn com.google.android.play.core.**
+
+# AndroidX WorkManager, Room (WorkDatabase_Impl) & App Startup (R8 full mode)
+-keep class * extends androidx.work.Worker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class androidx.work.** { *; }
+-keep class * extends androidx.room.RoomDatabase {
+    public <init>();
+}
+-keep class androidx.room.** { *; }
+-keep class androidx.startup.** { *; }
+-keep class com.netopssolutions.berea_interlineal.UpdateReminderWorker { *; }
+-keep class com.netopssolutions.berea_interlineal.BereaFirebaseMessagingService { *; }

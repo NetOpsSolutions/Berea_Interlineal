@@ -45,6 +45,7 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         createUpdateNotificationChannel()
         subscribeToFcmUpdatesTopic()
+        UpdateReminderWorker.schedulePeriodic12h(this)
         captureUpdateIntent(intent, dispatchImmediately = false)
     }
 
@@ -272,89 +273,33 @@ class MainActivity : FlutterActivity() {
                 }
                 "showUpdateNotification" -> {
                     try {
-                        if (!hasNotificationPermission()) {
-                            result.success(false)
-                            return@setMethodCallHandler
-                        }
-                        createUpdateNotificationChannel()
                         val tagName = call.argument<String>("tagName") ?: "Nueva versión"
                         val version = call.argument<String>("version") ?: ""
-                        val abi = call.argument<String>("abi") ?: "auto"
+                        val abi = call.argument<String>("abi") ?: ""
                         val size = call.argument<String>("size") ?: ""
                         val notesPreview = call.argument<String>("notesPreview")
                             ?: "Hay mejoras e integraciones listas para tu estudio bíblico."
                         val payloadJson = call.argument<String>("payloadJson") ?: ""
                         val isMandatory = call.argument<Boolean>("isMandatory") ?: false
 
-                        val tapIntent = Intent(this, MainActivity::class.java).apply {
-                            action = ACTION_OPEN_OTA_UPDATE
-                            putExtra(EXTRA_OTA_PAYLOAD, payloadJson)
-                            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                        }
-
-                        val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                        } else {
-                            PendingIntent.FLAG_UPDATE_CURRENT
-                        }
-
-                        val pendingIntent = PendingIntent.getActivity(
-                            this,
-                            NOTIFICATION_ID_OTA,
-                            tapIntent,
-                            pendingFlags
+                        val shown = BereaUpdateNotificationHelper.showNotification(
+                            context = this,
+                            tagName = tagName,
+                            version = version,
+                            notesPreview = notesPreview,
+                            isMandatory = isMandatory,
+                            payloadJson = payloadJson,
+                            abi = abi,
+                            size = size,
                         )
-
-                        val sizePart = if (size.isNotEmpty()) " • $size" else ""
-                        val notifTitle = if (isMandatory) {
-                            "⚠️ Actualización obligatoria $tagName"
-                        } else {
-                            "Nueva actualización $tagName disponible"
-                        }
-                        val shortSummary = if (isMandatory) {
-                            "Actualización requerida ($abi$sizePart). Tus datos están 100% seguros."
-                        } else {
-                            "Versión $version ($abi$sizePart) lista. Pulsa para ver notas y descargar."
-                        }
-                        val expandedBody = if (isMandatory) {
-                            "$notesPreview\n\n⚠️ Actualización obligatoria para continuar usando Berea Interlineal sin perder tus notas ni marcadores."
-                        } else {
-                            "$notesPreview\n\nPulsa para revisar las notas de la versión y confirmar si deseas iniciar la descarga."
-                        }
-                        val accentColor = if (isMandatory) 0xFFB45309.toInt() else 0xFF1F3A93.toInt()
-                        val actionLabel = if (isMandatory) "Actualizar ahora" else "Revisar y descargar"
-
-                        val notification = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-                            .setSmallIcon(R.drawable.ic_stat_update)
-                            .setColor(accentColor)
-                            .setContentTitle(notifTitle)
-                            .setContentText(shortSummary)
-                            .setStyle(NotificationCompat.BigTextStyle().bigText(expandedBody))
-                            .setPriority(NotificationCompat.PRIORITY_HIGH)
-                            .setCategory(
-                                if (isMandatory) NotificationCompat.CATEGORY_STATUS
-                                else NotificationCompat.CATEGORY_RECOMMENDATION
-                            )
-                            .setAutoCancel(true)
-                            .setContentIntent(pendingIntent)
-                            .addAction(
-                                R.drawable.ic_stat_update,
-                                actionLabel,
-                                pendingIntent
-                            )
-                            .build()
-
-                        NotificationManagerCompat.from(this).notify(NOTIFICATION_ID_OTA, notification)
-                        result.success(true)
-                    } catch (e: SecurityException) {
-                        result.success(false)
+                        result.success(shown)
                     } catch (e: Exception) {
                         result.error("NOTIF_SHOW_ERROR", e.message, null)
                     }
                 }
                 "cancelUpdateNotification" -> {
                     try {
-                        NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID_OTA)
+                        BereaUpdateNotificationHelper.cancelNotification(this)
                         result.success(true)
                     } catch (e: Exception) {
                         result.success(false)
@@ -379,6 +324,14 @@ class MainActivity : FlutterActivity() {
                 "ensureFcmSubscribed" -> {
                     subscribeToFcmUpdatesTopic()
                     result.success(fcmTopicSubscribed)
+                }
+                "ensurePeriodicReminderScheduled" -> {
+                    UpdateReminderWorker.schedulePeriodic12h(this)
+                    result.success(true)
+                }
+                "triggerReminderCheckNow" -> {
+                    UpdateReminderWorker.triggerImmediateCheck(this)
+                    result.success(true)
                 }
                 "installApk" -> {
                     val filePath = call.argument<String>("filePath")

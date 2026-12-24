@@ -163,6 +163,18 @@ class UpdateService extends ChangeNotifier {
     }
   }
 
+  /// Programa el recordatorio periódico en segundo plano cada ~12 horas (WorkManager).
+  Future<bool> ensurePeriodicReminderScheduled() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('ensurePeriodicReminderScheduled');
+      return res ?? false;
+    } catch (e) {
+      debugPrint('[UpdateService] Error programando recordatorio 12h: $e');
+      return false;
+    }
+  }
+
   /// Persiste en caché local una actualización obligatoria para que no pueda evadirse
   /// cerrando o reiniciando la app hasta que el usuario instale la nueva versión.
   Future<void> cacheMandatoryReleaseIfNeeded(AppReleaseInfo release) async {
