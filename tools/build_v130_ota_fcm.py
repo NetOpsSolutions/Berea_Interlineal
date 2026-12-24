@@ -48,6 +48,7 @@ DIRECT_COPY_FILES = [
     "lib/core/theme.dart",
     "lib/core/update/update_model.dart",
     "lib/core/update/update_dialog.dart",
+    "lib/core/update/whats_new_dialog.dart",
     "lib/features/splash/splash_screen.dart",
 ]
 
@@ -89,6 +90,7 @@ import '../core/theme.dart';
 import '../core/update/update_dialog.dart';
 import '../core/update/update_model.dart';
 import '../core/update/update_service.dart';
+import '../core/update/whats_new_dialog.dart';
 import '../features/bible/bible_screen.dart';
 import '../features/dictionary/dictionary_screen.dart';
 import '../features/search/global_search_screen.dart';
@@ -202,6 +204,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
       // 3. Solicitar permiso de notificaciones en Android 13+
       await UpdateService.instance.requestNotificationPermissionIfNeeded();
+      if (!mounted) return;
+
+      // 4. Si el usuario acaba de actualizar desde una versión previa, mostrar «🎉 Novedades»
+      final whatsNew = await UpdateService.instance.checkAndConsumeWhatsNewAfterUpgrade();
+      if (!mounted) return;
+      if (whatsNew != null) {
+        await showWhatsNewDialog(
+          context,
+          version: whatsNew['version'] ?? '',
+          tagName: whatsNew['tagName'] ?? '',
+          title: whatsNew['title'] ?? '',
+          releaseNotes: whatsNew['releaseNotes'] ?? '',
+        );
+      }
     });
 
     // Comprobación automática a los 4 segundos del inicio y luego cada 15 minutos

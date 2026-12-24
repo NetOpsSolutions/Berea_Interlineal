@@ -46,6 +46,7 @@ class MainActivity : FlutterActivity() {
         createUpdateNotificationChannel()
         subscribeToFcmUpdatesTopic()
         UpdateReminderWorker.schedulePeriodic12h(this)
+        UpdateReminderWorker.enqueueWifiPreloadNow(this)
         captureUpdateIntent(intent, dispatchImmediately = false)
     }
 
@@ -281,6 +282,7 @@ class MainActivity : FlutterActivity() {
                             ?: "Hay mejoras e integraciones listas para tu estudio bíblico."
                         val payloadJson = call.argument<String>("payloadJson") ?: ""
                         val isMandatory = call.argument<Boolean>("isMandatory") ?: false
+                        val isPreloaded = call.argument<Boolean>("isPreloaded") ?: false
 
                         val shown = BereaUpdateNotificationHelper.showNotification(
                             context = this,
@@ -291,6 +293,7 @@ class MainActivity : FlutterActivity() {
                             payloadJson = payloadJson,
                             abi = abi,
                             size = size,
+                            isPreloaded = isPreloaded,
                         )
                         result.success(shown)
                     } catch (e: Exception) {
@@ -329,8 +332,24 @@ class MainActivity : FlutterActivity() {
                     UpdateReminderWorker.schedulePeriodic12h(this)
                     result.success(true)
                 }
+                "enqueueWifiPreloadNow" -> {
+                    UpdateReminderWorker.enqueueWifiPreloadNow(this)
+                    result.success(true)
+                }
                 "triggerReminderCheckNow" -> {
                     UpdateReminderWorker.triggerImmediateCheck(this)
+                    result.success(true)
+                }
+                "getPreloadedApkInfo" -> {
+                    result.success(BereaPreloadStore.getPreloadedMap(this))
+                }
+                "getPreloadedReleaseNotes" -> {
+                    val ver = call.argument<String>("version") ?: ""
+                    result.success(BereaPreloadStore.getPreloadedReleaseNotes(this, ver))
+                }
+                "clearPreloadedApkInfo" -> {
+                    val deleteFile = call.argument<Boolean>("deleteFile") ?: true
+                    BereaPreloadStore.clearPreloaded(this, deleteFile = deleteFile)
                     result.success(true)
                 }
                 "installApk" -> {

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:berea_interlineal/core/update/update_dialog.dart';
 import 'package:berea_interlineal/core/update/update_model.dart';
 import 'package:berea_interlineal/core/update/update_service.dart';
+import 'package:berea_interlineal/core/update/whats_new_dialog.dart';
 
 void main() {
   group('UpdateService Version Comparison', () {
@@ -472,6 +474,58 @@ void main() {
       expect(find.textContaining('Descargar e Instalar Ahora'), findsOneWidget);
       expect(find.text('Más tarde'), findsNothing);
       expect(find.byIcon(Icons.close), findsNothing);
+      expect(find.textContaining('UPDATE_POLICY'), findsNothing);
+    });
+
+    test('checkAndConsumeWhatsNewAfterUpgrade detects version upgrade once and returns saved notes', () async {
+      SharedPreferences.setMockInitialValues({
+        'logos_last_launched_version_v1': '1.3.0',
+      });
+      final targetRelease = AppReleaseInfo(
+        tagName: 'v1.4.0',
+        version: '1.4.0',
+        title: 'Berea Interlineal v1.4.0',
+        releaseNotes: '<!-- UPDATE_POLICY: MANDATORY -->\n## Enciclopedia Bíblica\n- 66 resúmenes y 35 biografías',
+        publishedAt: DateTime.now(),
+        htmlUrl: 'https://example.com',
+        isPrerelease: false,
+        apkAssets: const [],
+      );
+      await UpdateService.instance.savePendingWhatsNewNotes(targetRelease);
+
+      final firstOpen = await UpdateService.instance.checkAndConsumeWhatsNewAfterUpgrade(
+        overrideCurrentVersion: '1.4.0',
+      );
+      expect(firstOpen, isNotNull);
+      expect(firstOpen!['tagName'], equals('v1.4.0'));
+      expect(firstOpen['releaseNotes'], contains('Enciclopedia Bíblica'));
+
+      // La segunda apertura en la misma versión NO debe repetir la hoja de Novedades
+      final secondOpen = await UpdateService.instance.checkAndConsumeWhatsNewAfterUpgrade(
+        overrideCurrentVersion: '1.4.0',
+      );
+      expect(secondOpen, isNull);
+    });
+
+    testWidgets('WhatsNewSheet renders clean post-upgrade notes without HTML comments', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: WhatsNewSheet(
+              version: '1.4.0',
+              tagName: 'v1.4.0',
+              title: 'Berea Interlineal v1.4.0',
+              releaseNotes: '<!-- UPDATE_POLICY: MANDATORY -->\n## Novedades v1.4.0\n- Enciclopedia Bíblica offline',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('¡Actualizado a v1.4.0!'), findsOneWidget);
+      expect(find.text('NOVEDADES'), findsOneWidget);
+      expect(find.textContaining('Enciclopedia Bíblica offline'), findsOneWidget);
+      expect(find.text('Comenzar a estudiar'), findsOneWidget);
       expect(find.textContaining('UPDATE_POLICY'), findsNothing);
     });
   });

@@ -97,6 +97,11 @@ class BereaFirebaseMessagingService : FirebaseMessagingService() {
                 .apply()
         }
 
+        // Disparar de inmediato la pre-descarga silenciosa condicionada a Wi-Fi:
+        // apenas se publica una versión, si el teléfono está en Wi-Fi comienza a descargar
+        // el APK verificado con SHA-256 automáticamente en segundo plano.
+        UpdateReminderWorker.enqueueWifiPreloadNow(this)
+
         BereaUpdateNotificationHelper.showNotification(
             context = this,
             tagName = tagName,

@@ -30,6 +30,9 @@ class UpdateService extends ChangeNotifier {
   static const int fallbackBuildNumber = 11;
   static const String fcmUpdateTopic = 'berea_updates';
   static const String _prefMandatoryReleaseKey = 'logos_cached_mandatory_release_v1';
+  static const String _prefLastLaunchedVersionKey = 'logos_last_launched_version_v1';
+  static const String _prefWhatsNewShownVersionKey = 'logos_whats_new_shown_version_v1';
+  static const String _prefPendingWhatsNewKey = 'logos_pending_whats_new_notes_v1';
 
   /// Token opcional de GitHub para repositorios privados o rate limits ampliados.
   /// Se puede suministrar por variable de compilación (--dart-define=GITHUB_TOKEN=...)
@@ -172,6 +175,166 @@ class UpdateService extends ChangeNotifier {
     } catch (e) {
       debugPrint('[UpdateService] Error programando recordatorio 12h: $e');
       return false;
+    }
+  }
+
+  /// Dispara la pre-descarga silenciosa condicionada a Wi-Fi (sin consumir datos móviles).
+  Future<bool> triggerWifiPreloadIfAvailable() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('enqueueWifiPreloadNow');
+      return res ?? false;
+    } catch (e) {
+      debugPrint('[UpdateService] Error solicitando pre-descarga Wi-Fi: $e');
+      return false;
+    }
+  }
+
+  /// Retorna la metadata del APK pre-descargado y verificado con SHA-256 en caché
+  /// únicamente si coincide exactamente con [targetVersion] y el archivo existe en disco.
+  Future<Map<String, dynamic>?> getPreloadedApkForVersion(String targetVersion) async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>('getPreloadedApkInfo');
+      if (raw == null) return null;
+      final storedVer = (raw['version']?.toString() ?? '')
+          .trim()
+          .replaceFirst(RegExp(r'^[vV]'), '');
+      final cleanTarget = targetVersion.trim().replaceFirst(RegExp(r'^[vV]'), '');
+      final path = raw['path']?.toString() ?? '';
+      if (storedVer.isEmpty || cleanTarget.isEmpty || storedVer != cleanTarget) {
+        return null;
+      }
+      if (path.isEmpty || !await File(path).exists()) {
+        return null;
+      }
+      return raw;
+    } catch (e) {
+      debugPrint('[UpdateService] Error consultando APK pre-descargado: $e');
+      return null;
+    }
+  }
+
+  /// Limpia la caché local del APK pre-descargado.
+  Future<void> clearPreloadedApk({bool deleteFile = true}) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>('clearPreloadedApkInfo', {'deleteFile': deleteFile});
+    } catch (_) {}
+  }
+
+  /// Guarda las notas de la versión a punto de instalarse para mostrarlas automáticamente
+  /// en la pantalla de «🎉 Novedades» la primera vez que el usuario abra la nueva versión.
+  Future<void> savePendingWhatsNewNotes(AppReleaseInfo release) async {
+    if (release.isDemo) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _prefPendingWhatsNewKey,
+        jsonEncode({
+          'version': release.version.trim().replaceFirst(RegExp(r'^[vV]'), ''),
+          'tagName': release.tagName,
+          'title': release.title,
+          'releaseNotes': release.releaseNotes,
+        }),
+      );
+    } catch (e) {
+      debugPrint('[UpdateService] Error guardando notas pendientes de Novedades: $e');
+    }
+  }
+
+  /// Detecta si el usuario acaba de actualizar desde una versión anterior y retorna
+  /// las notas de la nueva versión (una sola vez por versión) para mostrar la pantalla
+  /// automática de «🎉 Novedades».
+  Future<Map<String, String>?> checkAndConsumeWhatsNewAfterUpgrade({
+    String? overrideCurrentVersion,
+  }) async {
+    final currentVer = (overrideCurrentVersion ?? await getAppVersion())
+        .trim()
+        .replaceFirst(RegExp(r'^[vV]'), '');
+    if (currentVer.isEmpty) return null;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final lastLaunched = (prefs.getString(_prefLastLaunchedVersionKey) ?? '')
+          .trim()
+          .replaceFirst(RegExp(r'^[vV]'), '');
+      final alreadyShownVer = (prefs.getString(_prefWhatsNewShownVersionKey) ?? '')
+          .trim()
+          .replaceFirst(RegExp(r'^[vV]'), '');
+
+      await prefs.setString(_prefLastLaunchedVersionKey, currentVer);
+
+      // Si es una instalación limpia inicial (no había versión previa) o ya se mostró, salir
+      if (lastLaunched.isEmpty ||
+          !isRemoteVersionNewer(lastLaunched, currentVer) ||
+          alreadyShownVer == currentVer) {
+        return null;
+      }
+
+      await prefs.setString(_prefWhatsNewShownVersionKey, currentVer);
+      await clearCachedMandatoryRelease();
+      await clearPreloadedApk(deleteFile: true);
+
+      // 1. Buscar notas guardadas por Flutter justo antes de instalar
+      final rawPending = prefs.getString(_prefPendingWhatsNewKey);
+      if (rawPending != null && rawPending.trim().isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawPending);
+          if (decoded is Map) {
+            final pendingVer = (decoded['version']?.toString() ?? '')
+                .trim()
+                .replaceFirst(RegExp(r'^[vV]'), '');
+            final pendingNotes = decoded['releaseNotes']?.toString().trim() ?? '';
+            if (pendingVer == currentVer && pendingNotes.isNotEmpty) {
+              await prefs.remove(_prefPendingWhatsNewKey);
+              return {
+                'version': currentVer,
+                'tagName': decoded['tagName']?.toString().trim().isNotEmpty == true
+                    ? decoded['tagName'].toString().trim()
+                    : 'v$currentVer',
+                'title': decoded['title']?.toString().trim().isNotEmpty == true
+                    ? decoded['title'].toString().trim()
+                    : 'Berea Interlineal v$currentVer',
+                'releaseNotes': pendingNotes,
+              };
+            }
+          }
+        } catch (_) {}
+      }
+
+      // 2. Buscar notas guardadas por la pre-descarga nativa en segundo plano
+      if (!kIsWeb && Platform.isAndroid) {
+        try {
+          final nativeNotes = await _channel.invokeMapMethod<String, dynamic>(
+            'getPreloadedReleaseNotes',
+            {'version': currentVer},
+          );
+          if (nativeNotes != null) {
+            final notes = nativeNotes['releaseNotes']?.toString().trim() ?? '';
+            if (notes.isNotEmpty) {
+              return {
+                'version': currentVer,
+                'tagName': nativeNotes['tagName']?.toString() ?? 'v$currentVer',
+                'title': nativeNotes['title']?.toString() ?? 'Berea Interlineal v$currentVer',
+                'releaseNotes': notes,
+              };
+            }
+          }
+        } catch (_) {}
+      }
+
+      // 3. Fallback elegante offline
+      return {
+        'version': currentVer,
+        'tagName': 'v$currentVer',
+        'title': 'Berea Interlineal v$currentVer',
+        'releaseNotes':
+            '## ✨ Actualización completada con éxito\n- Berea Interlineal se ha actualizado a la versión **v$currentVer**.\n- Todas tus notas, marcadores, resaltados y posición de lectura se conservaron intactos.',
+      };
+    } catch (e) {
+      debugPrint('[UpdateService] Error evaluando pantalla de Novedades: $e');
+      return null;
     }
   }
 
@@ -330,6 +493,7 @@ class UpdateService extends ChangeNotifier {
       if (!hasPerm) return false;
 
       final isMandatory = release.isMandatoryForVersion(_cachedVersion, isRemoteVersionNewer);
+      final preloaded = await getPreloadedApkForVersion(release.version);
       final payloadJson = jsonEncode(release.toMap());
       final shown = await _channel.invokeMethod<bool>('showUpdateNotification', {
         'tagName': release.tagName,
@@ -339,6 +503,7 @@ class UpdateService extends ChangeNotifier {
         'notesPreview': release.plainNotesPreview,
         'payloadJson': payloadJson,
         'isMandatory': isMandatory,
+        'isPreloaded': preloaded != null,
       });
       if (shown == true && !release.isDemo) {
         _lastNotifiedTag = release.tagName;

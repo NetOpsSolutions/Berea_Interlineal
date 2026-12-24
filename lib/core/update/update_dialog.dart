@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -68,6 +69,8 @@ class _UpdateModalSheetState extends State<UpdateModalSheet> {
   String? _downloadedApkPath;
   String? _errorMessage;
   bool _isRefreshingRelease = false;
+  bool _isPreloadedVerified = false;
+  Timer? _preloadPollTimer;
 
   bool get _isMandatory =>
       widget.forceMandatory ||
@@ -81,10 +84,39 @@ class _UpdateModalSheetState extends State<UpdateModalSheet> {
   void initState() {
     super.initState();
     _release = widget.release;
+    if (!widget.isDemo) {
+      _checkPreloadedApk();
+      // Si la pre-descarga silenciosa en Wi-Fi termina mientras el usuario lee las notas,
+      // cambiamos en tiempo real el botón a «⚡ Instalar Ahora (Sin esperar)».
+      int ticks = 0;
+      _preloadPollTimer = Timer.periodic(const Duration(seconds: 2), (timer) {
+        ticks++;
+        if (!mounted || _status != UpdateStatus.idle || ticks >= 30) {
+          timer.cancel();
+          return;
+        }
+        _checkPreloadedApk();
+      });
+    }
+  }
+
+  Future<void> _checkPreloadedApk() async {
+    if (_status != UpdateStatus.idle) return;
+    final preloaded = await UpdateService.instance.getPreloadedApkForVersion(_release.version);
+    if (!mounted || preloaded == null || _status != UpdateStatus.idle) return;
+    final path = preloaded['path']?.toString() ?? '';
+    if (path.isEmpty) return;
+    _preloadPollTimer?.cancel();
+    setState(() {
+      _downloadedApkPath = path;
+      _isPreloadedVerified = true;
+      _status = UpdateStatus.downloadCompleted;
+    });
   }
 
   @override
   void dispose() {
+    _preloadPollTimer?.cancel();
     _cancelToken?.cancel();
     super.dispose();
   }
@@ -127,6 +159,23 @@ class _UpdateModalSheetState extends State<UpdateModalSheet> {
   }
 
   Future<void> _startDownload() async {
+    // Si la pre-descarga silenciosa Wi-Fi ya terminó justo antes de pulsar, instalar en 1 toque
+    if (!widget.isDemo) {
+      final preloaded = await UpdateService.instance.getPreloadedApkForVersion(_release.version);
+      if (!mounted) return;
+      final preloadedPath = preloaded?['path']?.toString() ?? '';
+      if (preloadedPath.isNotEmpty) {
+        _preloadPollTimer?.cancel();
+        _downloadedApkPath = preloadedPath;
+        setState(() {
+          _isPreloadedVerified = true;
+          _status = UpdateStatus.downloadCompleted;
+        });
+        await _proceedToInstall();
+        return;
+      }
+    }
+
     if (!_release.hasCompatibleApk) {
       if (_release.apkAssets.isEmpty) {
         await _refreshAndStartDownload();
@@ -134,6 +183,7 @@ class _UpdateModalSheetState extends State<UpdateModalSheet> {
       return;
     }
 
+    _preloadPollTimer?.cancel();
     UpdateService.instance.cancelSystemUpdateNotification();
 
     setState(() {
@@ -228,6 +278,8 @@ class _UpdateModalSheetState extends State<UpdateModalSheet> {
     }
 
     try {
+      await UpdateService.instance.savePendingWhatsNewNotes(_release);
+      if (!mounted) return;
       setState(() => _status = UpdateStatus.installing);
       await UpdateService.instance.installApk(_downloadedApkPath!);
     } catch (e) {
@@ -583,7 +635,7 @@ class _UpdateModalSheetState extends State<UpdateModalSheet> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    _ReleaseNotesFormattedView(notes: _release.releaseNotes),
+                    ReleaseNotesFormattedView(notes: _release.releaseNotes),
                   ],
                 ),
               ),
@@ -767,7 +819,9 @@ class _UpdateModalSheetState extends State<UpdateModalSheet> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Descarga de ${_release.apkFileName} completada con éxito.',
+                      _isPreloadedVerified
+                          ? 'Descargada automáticamente en segundo plano y verificada (SHA-256). Lista para instalar en 1 toque.'
+                          : 'Descarga de ${_release.apkFileName} completada con éxito.',
                       style: TextStyle(
                         fontSize: 13,
                         color: isDark ? Colors.white : const Color(0xFF064E3B),
@@ -780,8 +834,12 @@ class _UpdateModalSheetState extends State<UpdateModalSheet> {
             ),
             FilledButton.icon(
               onPressed: _proceedToInstall,
-              icon: const Icon(Icons.install_mobile_rounded),
-              label: const Text('Instalar Actualización Ahora'),
+              icon: Icon(_isPreloadedVerified ? Icons.bolt_rounded : Icons.install_mobile_rounded),
+              label: Text(
+                _isPreloadedVerified
+                    ? 'Instalar Ahora (Sin esperar)'
+                    : 'Instalar Actualización Ahora',
+              ),
             ),
           ],
         );
@@ -992,11 +1050,11 @@ class _UpdateModalSheetState extends State<UpdateModalSheet> {
   }
 }
 
-/// Widget interno para renderizar de manera elegante el texto Markdown de notas de la versión.
-class _ReleaseNotesFormattedView extends StatelessWidget {
+/// Widget reutilizable para renderizar de manera elegante el texto Markdown de notas de la versión.
+class ReleaseNotesFormattedView extends StatelessWidget {
   final String notes;
 
-  const _ReleaseNotesFormattedView({required this.notes});
+  const ReleaseNotesFormattedView({super.key, required this.notes});
 
   @override
   Widget build(BuildContext context) {

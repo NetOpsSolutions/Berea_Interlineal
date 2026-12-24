@@ -10,6 +10,7 @@ import '../core/tour/tour_steps_factory.dart';
 import '../core/update/update_dialog.dart';
 import '../core/update/update_model.dart';
 import '../core/update/update_service.dart';
+import '../core/update/whats_new_dialog.dart';
 import '../data/study_service.dart';
 import '../features/bible/bible_screen.dart';
 import '../features/dictionary/dictionary_screen.dart';
@@ -185,6 +186,20 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       // 3. Solicitar permiso de notificaciones en Android 13+ de forma amigable
       await UpdateService.instance.requestNotificationPermissionIfNeeded();
       if (!mounted) return;
+
+      // 3b. Si el usuario acaba de actualizar desde una versión anterior, mostrar «🎉 Novedades»
+      final whatsNew = await UpdateService.instance.checkAndConsumeWhatsNewAfterUpgrade();
+      if (!mounted) return;
+      if (whatsNew != null) {
+        await showWhatsNewDialog(
+          context,
+          version: whatsNew['version'] ?? '',
+          tagName: whatsNew['tagName'] ?? '',
+          title: whatsNew['title'] ?? '',
+          releaseNotes: whatsNew['releaseNotes'] ?? '',
+        );
+        if (!mounted) return;
+      }
 
       // 4. Mostrar la guía visual interactiva UNA SOLA VEZ tras cada instalación o actualización
       final appVer = await UpdateService.instance.getAppVersion();
