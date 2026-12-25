@@ -32,6 +32,11 @@ enum TourDemoKind {
 
   // v1.4.0+ (referencia futura)
   futureModule,
+
+  // v1.6.0 (Plan Anual, Notificaciones Pantalla Bloqueada y «¿Qué entendiste?»)
+  annualReadingPlan,
+  dailyNotifications,
+  comprehensionJournal,
 }
 
 /// Definición de cada paso del recorrido interactivo guiado
@@ -964,6 +969,42 @@ class _TourAnimatedMicroDemoState extends State<_TourAnimatedMicroDemo> {
             _miniChip(Icons.auto_stories_rounded, '66 Libros', step == 0),
             _miniChip(Icons.person_search_rounded, 'Biografías', step == 1),
             _miniChip(Icons.share_rounded, 'Tarjetas Devocionales', step == 2),
+          ],
+        );
+
+      case TourDemoKind.annualReadingPlan:
+        final step = _tick % 3;
+        return Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            _miniChip(Icons.calendar_month_rounded, '365 Días • 1.189 Caps', step == 0),
+            _miniChip(Icons.swap_horiz_rounded, 'Canónico / Equilibrado', step == 1),
+            _miniChip(Icons.local_fire_department_rounded, 'Racha & Al Día', step == 2),
+          ],
+        );
+
+      case TourDemoKind.dailyNotifications:
+        final step = _tick % 3;
+        return Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            _miniChip(Icons.lock_open_rounded, 'Pantalla Bloqueada', step == 0),
+            _miniChip(Icons.schedule_rounded, 'Hora Editable', step == 1),
+            _miniChip(Icons.nightlight_rounded, 'Aviso Nocturno', step == 2),
+          ],
+        );
+
+      case TourDemoKind.comprehensionJournal:
+        final step = _tick % 3;
+        return Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            _miniChip(Icons.psychology_alt_rounded, '¿Qué entendiste?', step == 0),
+            _miniChip(Icons.menu_book_rounded, 'Citas Interlineales', step == 1),
+            _miniChip(Icons.auto_stories_rounded, 'Diario en Mi Estudio', step == 2),
           ],
         );
     }

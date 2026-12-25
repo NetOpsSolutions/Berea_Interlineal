@@ -6,6 +6,7 @@ import '../../core/update/update_dialog.dart';
 import '../../core/update/update_model.dart';
 import '../../core/update/update_service.dart';
 import '../../data/models.dart';
+import '../../data/reading_plan_service.dart';
 import '../../data/study_service.dart';
 import '../bible/parallel_compare_sheet.dart';
 import '../splash/splash_screen.dart';
@@ -356,6 +357,11 @@ class SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ),
+
+                const Divider(),
+
+                // ── 2b. Bloque: Notificación de Lectura Anual (v1.6.0) ──────────
+                _buildReadingPlanNotificationSection(theme),
 
                 const Divider(),
 
@@ -729,7 +735,6 @@ class SettingsScreenState extends State<SettingsScreen> {
         ];
 
       case '1.5.0':
-      default:
         return const [
           _VersionFeatureItem(
             icon: Icons.link_rounded,
@@ -762,7 +767,145 @@ class SettingsScreenState extends State<SettingsScreen> {
             desc: 'Recorrido renovado destacando Vista Paralela y Referencias Cruzadas TSK junto con todo el ecosistema exegético de Berea.',
           ),
         ];
+
+      case '1.6.0':
+      default:
+        return const [
+          _VersionFeatureItem(
+            icon: Icons.calendar_month_rounded,
+            title: 'Plan de Lectura Anual (365 Días = 1.189 Capítulos)',
+            desc: 'Dos modalidades completas offline: Plan Canónico Continuo (Gn → Ap) y Plan Equilibrado (AT + NT + Salmos), con reajuste sin culpa «Ponerme al día» y Día de Gracia en año bisiesto.',
+          ),
+          _VersionFeatureItem(
+            icon: Icons.notifications_active_rounded,
+            title: 'Notificaciones Diarias en Pantalla Bloqueada',
+            desc: 'Recordatorio diario 100% offline visible en bandeja y pantalla bloqueada con tus capítulos de hoy, hora editable, recordatorio nocturno opcional y acceso directo en 1 toque.',
+          ),
+          _VersionFeatureItem(
+            icon: Icons.psychology_alt_rounded,
+            title: 'Módulo «¿Qué entendiste?» y Diario Anual SQLite',
+            desc: 'Comprobación rápida de comprensión con citas clickeables al interlineal + preguntas guiadas de reflexión personal guardadas permanentemente en tu Diario del Año.',
+          ),
+          _VersionFeatureItem(
+            icon: Icons.verified_rounded,
+            title: 'Base Completa Preservada (v1.5.0 + v1.6.0)',
+            desc: 'Conserva intactos tus marcadores, notas, resaltados, 344.742 referencias TSK, 9 capas paralelas, Diccionario Strong y 66 resúmenes.',
+          ),
+        ];
     }
+  }
+
+  Widget _buildReadingPlanNotificationSection(ThemeData theme) {
+    return ListenableBuilder(
+      listenable: ReadingPlanService.instance,
+      builder: (context, _) {
+        final rp = ReadingPlanService.instance;
+        final morningLabel =
+            ReadingPlanService.formatTime12h(rp.notifHour, rp.notifMinute);
+        final eveningLabel =
+            ReadingPlanService.formatTime12h(rp.eveningHour, rp.eveningMinute);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildSectionHeader(theme, 'Notificación de Lectura Anual'),
+            SwitchListTile(
+              title: const Text('Recordatorio diario en pantalla bloqueada'),
+              subtitle: Text(
+                rp.notifEnabled
+                    ? 'Activo a las $morningLabel • Visible en bandeja y pantalla bloqueada'
+                    : 'Desactivado • Actívalo para recibir tu lectura de hoy',
+              ),
+              secondary: const Icon(Icons.notifications_active_outlined),
+              value: rp.notifEnabled,
+              onChanged: (val) => rp.updateNotificationSettings(enabled: val),
+            ),
+            ListTile(
+              enabled: rp.notifEnabled,
+              leading: const Icon(Icons.schedule_rounded),
+              title: const Text('Hora del recordatorio principal'),
+              subtitle: Text('$morningLabel (toca para cambiar)'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: rp.notifEnabled
+                  ? () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay(
+                          hour: rp.notifHour,
+                          minute: rp.notifMinute,
+                        ),
+                      );
+                      if (picked != null) {
+                        await rp.updateNotificationSettings(
+                          enabled: true,
+                          hour: picked.hour,
+                          minute: picked.minute,
+                        );
+                      }
+                    }
+                  : null,
+            ),
+            SwitchListTile(
+              title: const Text('Recordatorio nocturno (solo si faltó leer hoy)'),
+              subtitle: Text(
+                rp.eveningReminderEnabled
+                    ? 'Activo a las $eveningLabel • Se omite si ya completaste hoy'
+                    : 'Opcional ($eveningLabel editable)',
+              ),
+              secondary: const Icon(Icons.nightlight_outlined),
+              value: rp.eveningReminderEnabled,
+              onChanged: rp.notifEnabled
+                  ? (val) => rp.updateNotificationSettings(eveningEnabled: val)
+                  : null,
+            ),
+            if (rp.notifEnabled && rp.eveningReminderEnabled)
+              ListTile(
+                leading: const Icon(Icons.access_time_rounded),
+                title: const Text('Hora del recordatorio nocturno'),
+                subtitle: Text('$eveningLabel (toca para cambiar)'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () async {
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay(
+                      hour: rp.eveningHour,
+                      minute: rp.eveningMinute,
+                    ),
+                  );
+                  if (picked != null) {
+                    await rp.updateNotificationSettings(
+                      eveningEnabled: true,
+                      eveningHour: picked.hour,
+                      eveningMinute: picked.minute,
+                    );
+                  }
+                },
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.notifications_none_rounded),
+                label: const Text('Enviar notificación de verificación ahora'),
+                onPressed: () async {
+                  final ok = await rp.showTestNotificationNow();
+                  if (!context.mounted) return;
+                  AppSnackBar.show(
+                    context,
+                    icon: ok
+                        ? Icons.check_circle_rounded
+                        : Icons.warning_amber_rounded,
+                    tone: ok ? AppSnackBarTone.success : AppSnackBarTone.warning,
+                    message: ok
+                        ? 'Notificación diaria enviada. Verifica la bandeja o la pantalla bloqueada.'
+                        : 'Habilita el permiso de notificaciones del sistema para recibir el aviso.',
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Widget _buildStudyCounterTile({

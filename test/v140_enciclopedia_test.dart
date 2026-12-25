@@ -190,13 +190,13 @@ void main() {
       await tester.pumpAndSettle();
 
       // Must show Novedad with current version (NOT v1.3.7) and start collapsed
-      expect(find.text('Módulo Exegético • Novedad v1.5.0'), findsOneWidget);
+      expect(find.text('Módulo Exegético • Novedad v1.6.0'), findsOneWidget);
       expect(find.textContaining('v1.3.7'), findsNothing);
       expect(find.text('Explorar'), findsOneWidget);
       expect(find.text('100% Derivaciones y Léxico STEPBible'), findsNothing);
 
       // Expand on tap
-      await tester.tap(find.text('Módulo Exegético • Novedad v1.5.0'));
+      await tester.tap(find.text('Módulo Exegético • Novedad v1.6.0'));
       await tester.pumpAndSettle();
 
       expect(find.text('Ocultar'), findsOneWidget);

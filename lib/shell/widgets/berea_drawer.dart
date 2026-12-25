@@ -1,24 +1,37 @@
 import 'package:flutter/material.dart';
+import '../../data/reading_plan_service.dart';
 import '../../data/study_service.dart';
 
 class BereaDrawer extends StatelessWidget {
+  final VoidCallback? onOpenReadingPlan;
   final VoidCallback onOpenBookSummaries;
   final VoidCallback onOpenAuthors;
   final VoidCallback onOpenSearch;
   final void Function(String colorKey) onSelectTheologicalHighlight;
   final VoidCallback onOpenSettings;
   final VoidCallback onStartTour;
+  final GlobalKey? tourReadingPlanKey;
+  final GlobalKey? tourEncyclopediaKey;
+  final GlobalKey? tourSearchKey;
   final GlobalKey? tourTheologicalKey;
+  final GlobalKey? tourSettingsKey;
+  final GlobalKey? tourGuideKey;
 
   const BereaDrawer({
     super.key,
+    this.onOpenReadingPlan,
     required this.onOpenBookSummaries,
     required this.onOpenAuthors,
     required this.onOpenSearch,
     required this.onSelectTheologicalHighlight,
     required this.onOpenSettings,
     required this.onStartTour,
+    this.tourReadingPlanKey,
+    this.tourEncyclopediaKey,
+    this.tourSearchKey,
     this.tourTheologicalKey,
+    this.tourSettingsKey,
+    this.tourGuideKey,
   });
 
   @override
@@ -52,45 +65,94 @@ class BereaDrawer extends StatelessWidget {
 
             const SizedBox(height: 8),
 
-            // SECCIÓN 1: Fondo Histórico y Enciclopedia
-            _buildSectionHeader('FONDO HISTÓRICO Y ENCICLOPEDIA', sectionTitleColor),
-            _buildDrawerTile(
-              context,
-              icon: Icons.history_edu_rounded,
-              iconColor: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
-              title: 'Resumen de los 66 Libros',
-              subtitle: 'Autor, fecha, contexto, temas y aplicación',
-              onTap: () {
-                Navigator.of(context).pop();
-                onOpenBookSummaries();
-              },
+            // SECCIÓN 0: Disciplina y Devocional (v1.6.0 — Plan de Lectura Anual)
+            Container(
+              key: tourReadingPlanKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildSectionHeader('DISCIPLINA Y DEVOCIONAL', sectionTitleColor),
+                  ListenableBuilder(
+                    listenable: ReadingPlanService.instance,
+                    builder: (context, _) {
+                      final subtitle =
+                          ReadingPlanService.instance.getDrawerSubtitle();
+                      return _buildDrawerTile(
+                        context,
+                        icon: Icons.calendar_month_rounded,
+                        iconColor: isDark
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFFB45309),
+                        title: 'Lectura Anual',
+                        subtitle: subtitle,
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          onOpenReadingPlan?.call();
+                        },
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
-            _buildDrawerTile(
-              context,
-              icon: Icons.person_search_rounded,
-              iconColor: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
-              title: 'Biografías de Escritores',
-              subtitle: 'Vida, llamamiento y legado en hebreo y griego',
-              onTap: () {
-                Navigator.of(context).pop();
-                onOpenAuthors();
-              },
+
+            const Divider(indent: 16, endIndent: 16, height: 22),
+
+            // SECCIÓN 1: Fondo Histórico y Enciclopedia
+            Container(
+              key: tourEncyclopediaKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildSectionHeader('FONDO HISTÓRICO Y ENCICLOPEDIA', sectionTitleColor),
+                  _buildDrawerTile(
+                    context,
+                    icon: Icons.history_edu_rounded,
+                    iconColor: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+                    title: 'Resumen de los 66 Libros',
+                    subtitle: 'Autor, fecha, contexto, temas y aplicación',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenBookSummaries();
+                    },
+                  ),
+                  _buildDrawerTile(
+                    context,
+                    icon: Icons.person_search_rounded,
+                    iconColor: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                    title: 'Biografías de Escritores',
+                    subtitle: 'Vida, llamamiento y legado en hebreo y griego',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenAuthors();
+                    },
+                  ),
+                ],
+              ),
             ),
 
             const Divider(indent: 16, endIndent: 16, height: 24),
 
             // SECCIÓN 2: Investigación
-            _buildSectionHeader('INVESTIGACIÓN', sectionTitleColor),
-            _buildDrawerTile(
-              context,
-              icon: Icons.search_rounded,
-              iconColor: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
-              title: 'Búsqueda Global',
-              subtitle: 'Biblia, léxico Strong y concordancia unificada',
-              onTap: () {
-                Navigator.of(context).pop();
-                onOpenSearch();
-              },
+            Container(
+              key: tourSearchKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildSectionHeader('INVESTIGACIÓN', sectionTitleColor),
+                  _buildDrawerTile(
+                    context,
+                    icon: Icons.search_rounded,
+                    iconColor: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                    title: 'Búsqueda Global',
+                    subtitle: 'Biblia, léxico Strong y concordancia unificada',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenSearch();
+                    },
+                  ),
+                ],
+              ),
             ),
 
             const Divider(indent: 16, endIndent: 16, height: 24),
@@ -143,27 +205,33 @@ class BereaDrawer extends StatelessWidget {
 
             // SECCIÓN 4: Sistema y Ayuda
             _buildSectionHeader('SISTEMA Y AYUDA', sectionTitleColor),
-            _buildDrawerTile(
-              context,
-              icon: Icons.settings_rounded,
-              iconColor: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF4B5563),
-              title: 'Ajustes del Sistema',
-              subtitle: 'Modos de lectura, tipografías y respaldos',
-              onTap: () {
-                Navigator.of(context).pop();
-                onOpenSettings();
-              },
+            Container(
+              key: tourSettingsKey,
+              child: _buildDrawerTile(
+                context,
+                icon: Icons.settings_rounded,
+                iconColor: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF4B5563),
+                title: 'Ajustes del Sistema',
+                subtitle: 'Modos de lectura, tipografías y respaldos',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onOpenSettings();
+                },
+              ),
             ),
-            _buildDrawerTile(
-              context,
-              icon: Icons.explore_rounded,
-              iconColor: isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
-              title: 'Guía de Uso v1.5.0',
-              subtitle: 'Recorrido interactivo guiado por la aplicación',
-              onTap: () {
-                Navigator.of(context).pop();
-                onStartTour();
-              },
+            Container(
+              key: tourGuideKey,
+              child: _buildDrawerTile(
+                context,
+                icon: Icons.explore_rounded,
+                iconColor: isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
+                title: 'Guía de Uso v1.6.0',
+                subtitle: 'Recorrido interactivo guiado por la aplicación',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onStartTour();
+                },
+              ),
             ),
 
             const SizedBox(height: 24),
@@ -223,7 +291,7 @@ class BereaDrawer extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Versión 1.5.0 • Edición Exegética',
+                      'Versión 1.6.0 • Disciplina Bíblica Anual',
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark

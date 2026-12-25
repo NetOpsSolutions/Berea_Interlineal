@@ -7,9 +7,12 @@ import '../../data/book_catalog.dart';
 import '../../data/database_service.dart';
 import '../../data/models.dart';
 import '../../data/parsing_decoder.dart';
+import '../../data/reading_plan_models.dart';
+import '../../data/reading_plan_service.dart';
 import '../../data/study_service.dart';
 import '../dictionary/strong_detail_screen.dart';
 import '../dictionary/widgets/linked_strong_text.dart';
+import '../reading_plan/daily_comprehension_sheet.dart';
 import '../summaries/book_summary_sheet.dart';
 import 'cross_references_sheet.dart';
 import 'parallel_compare_sheet.dart';
@@ -896,6 +899,9 @@ class BibleScreenState extends State<BibleScreen> {
                 // Barra compacta de navegación de pasaje y capítulo
                 _buildPassageHeaderBar(theme, chapterMode, fluentMode),
 
+                // Cintillo contextual discreto únicamente en sesión activa del Plan Anual (v1.6.0)
+                _buildReadingPlanSessionRibbon(theme),
+
                 // Sub-barra compacta de selección de traducciones paralelas (Fase 4)
                 if (chapterMode && parallelMode) _buildParallelSelectorBar(theme),
 
@@ -960,6 +966,192 @@ class BibleScreenState extends State<BibleScreen> {
         );
       },
     );
+  }
+
+  /// Cintillo discreto y elegante sobre el área de lectura únicamente cuando
+  /// el usuario abrió el capítulo desde el Plan de Lectura Anual (v1.6.0).
+  Widget _buildReadingPlanSessionRibbon(ThemeData theme) {
+    return ValueListenableBuilder<ActiveReadingSession?>(
+      valueListenable: ReadingPlanService.instance.activeSessionNotifier,
+      builder: (context, session, _) {
+        if (session == null || !session.containsChapter(_bookId, _chapter)) {
+          return const SizedBox.shrink();
+        }
+        return ListenableBuilder(
+          listenable: ReadingPlanService.instance,
+          builder: (ribbonContext, _) {
+            final rp = ReadingPlanService.instance;
+            final chapterKey = '$_bookId:$_chapter';
+            final isDone = rp.isChapterCompleted(session.dayNumber, chapterKey);
+            final nextTarget = session.nextChapterAfter(_bookId, _chapter);
+            final isDark = theme.brightness == Brightness.dark;
+            final accentGold =
+                isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF2B2118)
+                    : const Color(0xFFEDE4CE),
+                border: Border(
+                  bottom: BorderSide(
+                    color: accentGold.withValues(alpha: 0.4),
+                    width: 1.0,
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.calendar_month_rounded,
+                      size: 16, color: accentGold),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Día ${session.dayNumber} • ${_book.name} $_chapter',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: isDark
+                            ? const Color(0xFFFDE68A)
+                            : const Color(0xFF78350F),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: isDone
+                          ? const Color(0xFF10B981).withValues(alpha: 0.22)
+                          : accentGold.withValues(alpha: 0.2),
+                      foregroundColor: isDone
+                          ? const Color(0xFF059669)
+                          : accentGold,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: Icon(
+                      isDone
+                          ? Icons.check_circle_rounded
+                          : Icons.check_rounded,
+                      size: 15,
+                    ),
+                    label: Text(
+                      isDone ? 'Leído ✓' : 'Marcar leído',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    onPressed: () async {
+                      final justFinishedDay = await rp.toggleChapterCompleted(
+                        dayNumber: session.dayNumber,
+                        chapterKey: chapterKey,
+                        forceValue: !isDone,
+                      );
+                      if (!mounted) return;
+                      if (justFinishedDay) {
+                        await _promptDailyComprehensionFromBible(session);
+                      } else if (!isDone && nextTarget != null) {
+                        AppSnackBar.show(
+                          this.context,
+                          icon: Icons.check_circle_rounded,
+                          tone: AppSnackBarTone.success,
+                          message:
+                              '${_book.name} $_chapter marcado como leído.',
+                          actionLabel: 'Siguiente ›',
+                          duration: const Duration(seconds: 3),
+                          onAction: () =>
+                              goToVerse(nextTarget.bookId, nextTarget.chapter, 1),
+                        );
+                      }
+                    },
+                  ),
+                  if (nextTarget != null) ...[
+                    const SizedBox(width: 6),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: accentGold,
+                        side: BorderSide(
+                            color: accentGold.withValues(alpha: 0.55)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: () =>
+                          goToVerse(nextTarget.bookId, nextTarget.chapter, 1),
+                      child: const Text(
+                        'Siguiente ›',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 2),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => rp.clearActiveSession(),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _promptDailyComprehensionFromBible(
+    ActiveReadingSession session,
+  ) async {
+    final day = ReadingPlanService.instance
+        .getDay(session.dayNumber, planId: session.planId);
+    if (day == null || !mounted) return;
+
+    final openNow = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('¡Lectura del Día ${session.dayNumber} completada!'),
+        content: const Text(
+          '¿Deseas responder las preguntas de «¿Qué entendiste?» y guardar tu reflexión en el Diario Anual?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Más tarde'),
+          ),
+          FilledButton.icon(
+            icon: const Icon(Icons.psychology_alt_rounded, size: 18),
+            label: const Text('Responder ahora'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+          ),
+        ],
+      ),
+    );
+    if (openNow == true && mounted) {
+      await DailyComprehensionSheet.show(
+        context,
+        day: day,
+        onOpenFullReader: (b, c, v) => goToVerse(b, c, v),
+      );
+    }
   }
 
   Widget _buildPassageHeaderBar(ThemeData theme, bool chapterMode, bool fluentMode) {

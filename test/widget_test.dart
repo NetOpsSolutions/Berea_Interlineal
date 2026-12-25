@@ -326,24 +326,24 @@ void main() {
     final guidePos = tester.getCenter(find.text('Ver guía de uso'));
     expect(guidePos.dy, greaterThan(welcomePos.dy));
 
-    // Iniciar manualmente la guía visual interactiva integral v1.5.0 (8 pasos)
+    // Iniciar manualmente la guía visual interactiva integral v1.6.0 (8 pasos)
     await tester.tap(find.text('Ver guía de uso'));
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(InteractiveTourOverlay), findsOneWidget);
     expect(find.text('1 / 8'), findsOneWidget);
-    expect(find.text('Vista Paralela de 9 Traducciones Offline'), findsOneWidget);
+    expect(find.text('Plan de Lectura Anual (Toda la Biblia en 365 Días)'), findsOneWidget);
 
     // Avanzar al paso 2 y paso 3
     await tester.tap(find.text('Siguiente'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('2 / 8'), findsOneWidget);
-    expect(find.text('Referencias Cruzadas (TSK) y Comparar'), findsOneWidget);
+    expect(find.text('Recordatorios Diarios en Pantalla Bloqueada'), findsOneWidget);
 
     await tester.tap(find.text('Siguiente'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('3 / 8'), findsOneWidget);
-    expect(find.text('Menú Persiana de Estudio (☰)'), findsOneWidget);
+    expect(find.text('Comprensión y Reflexión «¿Qué entendiste?»'), findsOneWidget);
 
     // Cerrar guía con "Omitir" y drenar temporizadores pendientes
     await tester.tap(find.text('Omitir'));

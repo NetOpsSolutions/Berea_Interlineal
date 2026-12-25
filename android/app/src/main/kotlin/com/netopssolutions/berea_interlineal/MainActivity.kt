@@ -31,6 +31,7 @@ import java.io.FileInputStream
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "com.netopssolutions.berea_interlineal/updater"
+        private const val READING_PLAN_CHANNEL = "com.netopssolutions.berea_interlineal/reading_plan"
         private const val NOTIFICATION_CHANNEL_ID = "berea_ota_updates"
         private const val NOTIFICATION_ID_OTA = 1001
         private const val REQ_POST_NOTIFICATIONS = 2001
@@ -59,13 +60,16 @@ class MainActivity : FlutterActivity() {
     }
 
     private var methodChannel: MethodChannel? = null
+    private var readingPlanChannel: MethodChannel? = null
     private var pendingOtaPayload: String? = null
+    private var pendingDailyReadingPayload: Map<String, Any>? = null
     private var pendingNotificationPermResult: MethodChannel.Result? = null
     private var fcmTopicSubscribed: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createUpdateNotificationChannel()
+        DailyReadingScheduler.ensureChannel(this)
         try {
             NotificationManagerCompat.from(this)
                 .cancel(BereaPackageReplacedReceiver.NOTIFICATION_ID_UPDATED)
@@ -75,6 +79,7 @@ class MainActivity : FlutterActivity() {
         UpdateReminderWorker.schedulePeriodic12h(this)
         UpdateReminderWorker.enqueueWifiPreloadNow(this)
         captureUpdateIntent(intent, dispatchImmediately = false)
+        captureDailyReadingIntent(intent, dispatchImmediately = false)
     }
 
     private fun subscribeToFcmUpdatesTopic() {
@@ -98,6 +103,24 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         captureUpdateIntent(intent, dispatchImmediately = true)
+        captureDailyReadingIntent(intent, dispatchImmediately = true)
+    }
+
+    private fun captureDailyReadingIntent(incoming: Intent?, dispatchImmediately: Boolean) {
+        if (incoming == null) return
+        if (incoming.action == DailyReadingScheduler.ACTION_OPEN_DAILY_READING) {
+            val dayNum = incoming.getIntExtra(DailyReadingScheduler.EXTRA_DAY_NUMBER, 0)
+            val passages = incoming.getStringExtra(DailyReadingScheduler.EXTRA_PASSAGES_LABEL) ?: ""
+            incoming.action = null
+            val payload = mapOf<String, Any>(
+                "dayNumber" to dayNum,
+                "passagesLabel" to passages,
+            )
+            pendingDailyReadingPayload = payload
+            if (dispatchImmediately && readingPlanChannel != null) {
+                readingPlanChannel?.invokeMethod("onDailyReadingNotificationTapped", payload)
+            }
+        }
     }
 
     private fun createUpdateNotificationChannel() {
@@ -180,6 +203,95 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        val rpChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, READING_PLAN_CHANNEL)
+        readingPlanChannel = rpChannel
+        rpChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "syncDailyReadingSchedule" -> {
+                    try {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        val hour = call.argument<Int>("hour") ?: 7
+                        val minute = call.argument<Int>("minute") ?: 0
+                        val eveningEnabled = call.argument<Boolean>("eveningEnabled") ?: false
+                        val eveningHour = call.argument<Int>("eveningHour") ?: 20
+                        val eveningMinute = call.argument<Int>("eveningMinute") ?: 30
+                        val planId = call.argument<String>("planId") ?: "canonical_365"
+                        val todayDateIso = call.argument<String>("todayDateIso") ?: ""
+                        val todayDayNumber = call.argument<Int>("todayDayNumber") ?: 1
+                        val todayCompleted = call.argument<Boolean>("todayCompleted") ?: false
+                        val upcomingJson = call.argument<String>("upcomingJson") ?: "[]"
+
+                        DailyReadingScheduler.saveConfigAndReschedule(
+                            context = this,
+                            enabled = enabled,
+                            hour = hour,
+                            minute = minute,
+                            eveningEnabled = eveningEnabled,
+                            eveningHour = eveningHour,
+                            eveningMinute = eveningMinute,
+                            planId = planId,
+                            todayDateIso = todayDateIso,
+                            todayDayNumber = todayDayNumber,
+                            todayCompleted = todayCompleted,
+                            upcomingJson = upcomingJson,
+                        )
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("DAILY_READING_SYNC_ERROR", e.message, null)
+                    }
+                }
+                "showTestDailyNotification" -> {
+                    try {
+                        val dayNumber = call.argument<Int>("dayNumber") ?: 1
+                        val title = call.argument<String>("title") ?: "Lectura Anual"
+                        val passagesLabel = call.argument<String>("passagesLabel") ?: "Génesis 1–3"
+                        val estimatedMinutes = call.argument<Int>("estimatedMinutes") ?: 11
+                        val shown = DailyReadingScheduler.showNotification(
+                            context = this,
+                            dayNumber = dayNumber,
+                            title = title,
+                            passagesLabel = passagesLabel,
+                            estimatedMinutes = estimatedMinutes,
+                            isEvening = false,
+                        )
+                        result.success(shown)
+                    } catch (e: Exception) {
+                        result.error("DAILY_READING_TEST_ERROR", e.message, null)
+                    }
+                }
+                "scheduleVerificationNotification" -> {
+                    try {
+                        val delaySeconds = call.argument<Int>("delaySeconds") ?: 15
+                        val dayNumber = call.argument<Int>("dayNumber") ?: 1
+                        val title = call.argument<String>("title") ?: "Lectura Anual"
+                        val passagesLabel = call.argument<String>("passagesLabel") ?: "Génesis 1–3"
+                        val estimatedMinutes = call.argument<Int>("estimatedMinutes") ?: 11
+                        DailyReadingScheduler.scheduleDelayedVerification(
+                            context = this,
+                            delaySeconds = delaySeconds,
+                            dayNumber = dayNumber,
+                            title = title,
+                            passagesLabel = passagesLabel,
+                            estimatedMinutes = estimatedMinutes,
+                        )
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("DAILY_READING_VERIFY_ERROR", e.message, null)
+                    }
+                }
+                "consumePendingDeepLink" -> {
+                    val current = pendingDailyReadingPayload
+                    pendingDailyReadingPayload = null
+                    result.success(current)
+                }
+                "cancelDailyNotifications" -> {
+                    DailyReadingScheduler.cancelActiveNotifications(this)
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         methodChannel = channel

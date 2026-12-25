@@ -346,7 +346,7 @@ class StudyService extends ChangeNotifier {
 
   // ── Nombre de la BD de usuario (independiente de la bíblica) ──────────────
   static const String _userDbName = 'logos_user_data.db';
-  static const int _userDbVersion = 2;
+  static const int _userDbVersion = 3;
 
   // ── Estado interno ─────────────────────────────────────────────────────────
   bool _initialized = false;
@@ -648,6 +648,35 @@ class StudyService extends ChangeNotifier {
       )
     ''');
 
+    // Tablas del Plan de Lectura Anual v1.6.0 (migración segura v2 -> v3 sin alterar tablas previas)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS user_reading_progress (
+        id                      TEXT PRIMARY KEY,
+        plan_id                 TEXT NOT NULL,
+        day_number              INTEGER NOT NULL,
+        completed_chapters_json TEXT NOT NULL DEFAULT '[]',
+        is_day_completed        INTEGER NOT NULL DEFAULT 0,
+        quiz_score              INTEGER,
+        quiz_total              INTEGER,
+        completed_at            INTEGER,
+        updated_at              INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS user_reading_reflections (
+        id                   TEXT PRIMARY KEY,
+        plan_id              TEXT NOT NULL,
+        day_number           INTEGER NOT NULL,
+        passages_label       TEXT NOT NULL,
+        summary_answer       TEXT NOT NULL DEFAULT '',
+        god_character_answer TEXT NOT NULL DEFAULT '',
+        application_answer   TEXT NOT NULL DEFAULT '',
+        daily_prompt_answer  TEXT NOT NULL DEFAULT '',
+        updated_at           INTEGER NOT NULL
+      )
+    ''');
+
     // Índices para acelerar consultas ordenadas por fecha
     await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_history_visited ON user_history(visited_at DESC)');
@@ -655,6 +684,10 @@ class StudyService extends ChangeNotifier {
         'CREATE INDEX IF NOT EXISTS idx_bookmarks_created ON user_bookmarks(created_at DESC)');
     await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_highlights_updated ON user_highlights(updated_at DESC)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_user_rp_plan_day ON user_reading_progress(plan_id, day_number)');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_user_rr_plan_day ON user_reading_reflections(plan_id, day_number DESC)');
 
     if (kDebugMode) debugPrint('[StudyService] Tablas de usuario creadas (v$version)');
   }
@@ -970,6 +1003,42 @@ class StudyService extends ChangeNotifier {
       await _prefs?.setString(_keyThemeMode, modeStr);
     } catch (_) {}
     await _saveUiSettingToDb(_keyThemeMode, modeStr);
+  }
+
+  /// Expone la conexión única de `logos_user_data.db` para módulos hermanos (como ReadingPlanService).
+  Future<Database?> getUserDatabase() async {
+    await initialize();
+    return _getDb();
+  }
+
+  /// Lee una clave arbitraria de `user_settings` (respaldo SQLite + SharedPreferences).
+  Future<String?> getUserSetting(String key) async {
+    await initialize();
+    try {
+      final db = await _getDb();
+      if (db != null) {
+        final rows = await db.query(
+          'user_settings',
+          columns: ['value'],
+          where: 'key = ?',
+          whereArgs: [key],
+          limit: 1,
+        );
+        if (rows.isNotEmpty) {
+          return rows.first['value']?.toString();
+        }
+      }
+    } catch (_) {}
+    return _prefs?.getString(key);
+  }
+
+  /// Persiste una clave arbitraria en `user_settings` (SQLite + SharedPreferences).
+  Future<void> setUserSetting(String key, String value) async {
+    await initialize();
+    try {
+      await _prefs?.setString(key, value);
+    } catch (_) {}
+    await _saveUiSettingToDb(key, value);
   }
 
   Future<void> _saveUiSettingToDb(String key, String value) async {

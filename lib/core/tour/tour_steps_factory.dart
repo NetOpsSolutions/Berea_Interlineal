@@ -45,6 +45,14 @@ class TourStepsFactory {
     GlobalKey? tourDerivedFamilyKey,
     GlobalKey? tourParallelButtonKey,
     GlobalKey? tourCrossRefChipKey,
+    GlobalKey? tourDrawerReadingPlanKey,
+    GlobalKey? tourDrawerEncyclopediaKey,
+    GlobalKey? tourDrawerSearchKey,
+    GlobalKey? tourDrawerSettingsKey,
+    GlobalKey? tourDrawerGuideKey,
+    GlobalKey? tourStudyReflectionsKey,
+    Future<void> Function(GlobalKey? targetKey)? onPrepareDrawerStep,
+    Future<void> Function()? onCloseDrawerStep,
   }) {
     final cleanVer = normalizeVersion(version);
 
@@ -112,7 +120,6 @@ class TourStepsFactory {
           onPrepareBibleStep: onPrepareBibleStep,
         );
       case '1.5.0':
-      default:
         return _buildV150Steps(
           bibleKey: bibleKey,
           dictionaryControlsKey: dictionaryControlsKey,
@@ -122,11 +129,40 @@ class TourStepsFactory {
           tourBottomNavDictionaryKey: tourBottomNavDictionaryKey,
           tourBottomNavStudyKey: tourBottomNavStudyKey,
           tourBookSummaryButtonKey: tourBookSummaryButtonKey,
+          tourDrawerEncyclopediaKey: tourDrawerEncyclopediaKey,
+          tourDrawerSearchKey: tourDrawerSearchKey,
           tourDrawerTheologicalKey: tourDrawerTheologicalKey,
+          tourDrawerGuideKey: tourDrawerGuideKey,
           tourThemeToggleKey: tourThemeToggleKey,
           tourParallelButtonKey: tourParallelButtonKey,
           tourCrossRefChipKey: tourCrossRefChipKey,
           onPrepareBibleStep: onPrepareBibleStep,
+          onPrepareDrawerStep: onPrepareDrawerStep,
+          onCloseDrawerStep: onCloseDrawerStep,
+        );
+      case '1.6.0':
+      default:
+        return _buildV160Steps(
+          bibleKey: bibleKey,
+          dictionaryControlsKey: dictionaryControlsKey,
+          studyTabsKey: studyTabsKey,
+          bibleVerseKeyResolver: bibleVerseKeyResolver,
+          tourDrawerButtonKey: tourDrawerButtonKey,
+          tourBottomNavDictionaryKey: tourBottomNavDictionaryKey,
+          tourBottomNavStudyKey: tourBottomNavStudyKey,
+          tourBookSummaryButtonKey: tourBookSummaryButtonKey,
+          tourDrawerReadingPlanKey: tourDrawerReadingPlanKey,
+          tourDrawerEncyclopediaKey: tourDrawerEncyclopediaKey,
+          tourDrawerTheologicalKey: tourDrawerTheologicalKey,
+          tourDrawerSettingsKey: tourDrawerSettingsKey,
+          tourDrawerGuideKey: tourDrawerGuideKey,
+          tourStudyReflectionsKey: tourStudyReflectionsKey,
+          tourThemeToggleKey: tourThemeToggleKey,
+          tourParallelButtonKey: tourParallelButtonKey,
+          tourCrossRefChipKey: tourCrossRefChipKey,
+          onPrepareBibleStep: onPrepareBibleStep,
+          onPrepareDrawerStep: onPrepareDrawerStep,
+          onCloseDrawerStep: onCloseDrawerStep,
         );
     }
   }
@@ -615,11 +651,16 @@ class TourStepsFactory {
     GlobalKey? tourBottomNavDictionaryKey,
     GlobalKey? tourBottomNavStudyKey,
     GlobalKey? tourBookSummaryButtonKey,
+    GlobalKey? tourDrawerEncyclopediaKey,
+    GlobalKey? tourDrawerSearchKey,
     GlobalKey? tourDrawerTheologicalKey,
+    GlobalKey? tourDrawerGuideKey,
     GlobalKey? tourThemeToggleKey,
     GlobalKey? tourParallelButtonKey,
     GlobalKey? tourCrossRefChipKey,
     Future<void> Function()? onPrepareBibleStep,
+    Future<void> Function(GlobalKey? targetKey)? onPrepareDrawerStep,
+    Future<void> Function()? onCloseDrawerStep,
   }) {
     return [
       // Paso 1: NOVEDAD v1.5.0 — Vista Paralela (9 Capas Offline)
@@ -633,6 +674,7 @@ class TourStepsFactory {
         pointerLabel: '⚖️ Activar Vista Paralela',
         demoKind: TourDemoKind.topBarControls,
         tabIndex: 0,
+        onPrepareStep: onCloseDrawerStep,
         targetKeyResolver: () => tourParallelButtonKey ?? bibleKey,
       ),
 
@@ -647,35 +689,46 @@ class TourStepsFactory {
         pointerLabel: '🔗 Referencias TSK y Comparar',
         demoKind: TourDemoKind.chapterUnfold,
         tabIndex: 0,
-        onPrepareStep: onPrepareBibleStep,
+        onPrepareStep: () async {
+          await onCloseDrawerStep?.call();
+          await onPrepareBibleStep?.call();
+        },
         targetKeyResolver: () =>
             tourCrossRefChipKey ?? bibleVerseKeyResolver?.call() ?? bibleKey,
       ),
 
-      // Paso 3: Menú Lateral Persiana (Consolidado)
-      TourStepConfig(
-        badge: 'NAVEGACIÓN HÍBRIDA',
-        icon: Icons.menu_rounded,
-        title: 'Menú Persiana de Estudio (☰)',
-        description:
-            'Toca ☰ o desliza desde el borde izquierdo para acceder al Resumen de los 66 Libros, Biografías de los 35 Escritores, Búsqueda Global, Filtros Teológicos y Ajustes.',
-        pointerLabel: '☰ Persiana de herramientas',
-        demoKind: TourDemoKind.topBarControls,
-        tabIndex: 0,
-        targetKeyResolver: () => tourDrawerButtonKey ?? bibleKey,
-      ),
-
-      // Paso 4: Resumen Bíblico & Ficha del Libro
+      // Paso 3: Enciclopedia Bíblica dentro del Menú Lateral Abierto
       TourStepConfig(
         badge: 'ENCICLOPEDIA BÍBLICA',
         icon: Icons.history_edu_rounded,
-        title: 'Resumen de los 66 Libros y Biografías',
+        title: 'Resumen de 66 Libros y 35 Biografías',
         description:
-            'Consulta autor, fecha, contexto histórico, enfoque cristocéntrico y aplicación práctica del libro que lees directamente desde el icono de pergamino.',
-        pointerLabel: '📜 Ficha técnica del libro',
+            'Desde el menú lateral persiana (☰) accede directamente al Resumen de los 66 Libros y a las Biografías de los 35 Escritores Sagrados con contexto histórico, fechas y aplicación práctica.',
+        pointerLabel: '📜 Resumen y Biografías',
         demoKind: TourDemoKind.futureModule,
         tabIndex: 0,
-        targetKeyResolver: () => tourBookSummaryButtonKey ?? bibleKey,
+        onPrepareStep: () async {
+          await onPrepareDrawerStep?.call(tourDrawerEncyclopediaKey);
+        },
+        targetKeyResolver: () =>
+            tourDrawerEncyclopediaKey ?? tourBookSummaryButtonKey ?? tourDrawerButtonKey ?? bibleKey,
+      ),
+
+      // Paso 4: Búsqueda Global Unificada dentro del Menú Lateral Abierto
+      TourStepConfig(
+        badge: 'INVESTIGACIÓN',
+        icon: Icons.search_rounded,
+        title: 'Búsqueda Global en Biblia y Léxico Strong',
+        description:
+            'Ubica al instante cualquier cita bíblica, frase o número Strong (ej. G3056, H430) en toda la Escritura sin conexión desde el acceso «Búsqueda Global» del menú lateral.',
+        pointerLabel: '🔍 Búsqueda Global',
+        demoKind: TourDemoKind.typewriterSearch,
+        tabIndex: 0,
+        onPrepareStep: () async {
+          await onPrepareDrawerStep?.call(tourDrawerSearchKey);
+        },
+        targetKeyResolver: () =>
+            tourDrawerSearchKey ?? tourDrawerButtonKey ?? bibleKey,
       ),
 
       // Paso 5: Alternador de Tema Claro / Oscuro
@@ -686,8 +739,9 @@ class TourStepsFactory {
         description:
             'Cambia al instante entre Modo Claro y Modo Oscuro con contraste WCAG AAA pulsando el icono de sol y luna en la barra superior.',
         pointerLabel: '☀️/🌙 Cambiar tema al instante',
-        demoKind: TourDemoKind.topBarControls,
+        demoKind: TourDemoKind.readingPreferences,
         tabIndex: 0,
+        onPrepareStep: onCloseDrawerStep,
         targetKeyResolver: () => tourThemeToggleKey ?? bibleKey,
       ),
 
@@ -701,34 +755,205 @@ class TourStepsFactory {
         pointerLabel: '🔤 Diccionario Strong',
         demoKind: TourDemoKind.typewriterDictionary,
         tabIndex: 1,
+        onPrepareStep: onCloseDrawerStep,
         targetKeyResolver: () => tourBottomNavDictionaryKey ?? dictionaryControlsKey,
       ),
 
-      // Paso 7: Mi Estudio y Resaltadores Teológicos
+      // Paso 7: Resaltadores Teológicos en el Menú Lateral Abierto
       TourStepConfig(
-        badge: 'ESTUDIO PERSONAL',
-        icon: Icons.bookmarks_rounded,
-        title: 'Mi Estudio y 5 Resaltadores Teológicos',
+        badge: 'TEOLOGÍA VISUAL',
+        icon: Icons.palette_rounded,
+        title: '5 Resaltadores Teológicos con Filtro Rápido',
         description:
-            'Todos tus marcadores, resaltados doctrinales, notas e historial permanecen protegidos de forma permanente en SQLite.',
-        pointerLabel: '📑 Panel de Mi Estudio',
+            'Desde el menú lateral puedes filtrar de inmediato tus pasajes resaltados en Promesas, Mandamientos, Atributos de Dios, Advertencias y Profecía, guardados en SQLite.',
+        pointerLabel: '🎨 Resaltados Teológicos',
         demoKind: TourDemoKind.studyCollections,
         tabIndex: 2,
+        onPrepareStep: () async {
+          await onPrepareDrawerStep?.call(tourDrawerTheologicalKey);
+        },
         targetKeyResolver: () =>
-            tourBottomNavStudyKey ?? tourDrawerTheologicalKey ?? studyTabsKey,
+            tourDrawerTheologicalKey ?? tourBottomNavStudyKey ?? studyTabsKey,
       ),
 
-      // Paso 8: Ayuda Permanente
+      // Paso 8: Ayuda Permanente dentro del Menú Lateral Abierto
       TourStepConfig(
         badge: 'AYUDA PERMANENTE',
         icon: Icons.explore_rounded,
         title: 'Repite esta Guía cuando Desees',
         description:
-            'Vuelve a abrir la Guía de Uso v1.5.0 en cualquier momento desde el menú lateral persiana o en Ajustes ➔ Ver guía de uso.',
+            'Vuelve a abrir la Guía de Uso v1.5.0 en cualquier momento pulsando directamente aquí en el menú lateral o desde Ajustes ➔ Ver guía de uso.',
         pointerLabel: '🧭 Guía de Uso v1.5.0',
         demoKind: TourDemoKind.replayGuide,
         tabIndex: 0,
-        targetKeyResolver: () => tourDrawerButtonKey ?? bibleKey,
+        onPrepareStep: () async {
+          await onPrepareDrawerStep?.call(tourDrawerGuideKey);
+        },
+        targetKeyResolver: () =>
+            tourDrawerGuideKey ?? tourDrawerButtonKey ?? bibleKey,
+      ),
+    ];
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // 🔹 Versión 1.6.0: Plan de Lectura Anual (365 Días), Notificaciones y «¿Qué entendiste?»
+  // ───────────────────────────────────────────────────────────────────────────
+  static List<TourStepConfig> _buildV160Steps({
+    required GlobalKey bibleKey,
+    required GlobalKey dictionaryControlsKey,
+    required GlobalKey studyTabsKey,
+    GlobalKey? Function()? bibleVerseKeyResolver,
+    GlobalKey? tourDrawerButtonKey,
+    GlobalKey? tourBottomNavDictionaryKey,
+    GlobalKey? tourBottomNavStudyKey,
+    GlobalKey? tourBookSummaryButtonKey,
+    GlobalKey? tourDrawerReadingPlanKey,
+    GlobalKey? tourDrawerEncyclopediaKey,
+    GlobalKey? tourDrawerTheologicalKey,
+    GlobalKey? tourDrawerSettingsKey,
+    GlobalKey? tourDrawerGuideKey,
+    GlobalKey? tourStudyReflectionsKey,
+    GlobalKey? tourThemeToggleKey,
+    GlobalKey? tourParallelButtonKey,
+    GlobalKey? tourCrossRefChipKey,
+    Future<void> Function()? onPrepareBibleStep,
+    Future<void> Function(GlobalKey? targetKey)? onPrepareDrawerStep,
+    Future<void> Function()? onCloseDrawerStep,
+  }) {
+    return [
+      // Paso 1: NOVEDAD v1.6.0 — Plan de Lectura Anual (abre Drawer y señala Lectura Anual exacto)
+      TourStepConfig(
+        badge: 'NOVEDAD v1.6.0',
+        isNewFeature: true,
+        icon: Icons.calendar_month_rounded,
+        title: 'Plan de Lectura Anual (Toda la Biblia en 365 Días)',
+        description:
+            '¡Nueva disciplina devocional en v1.6.0! En el menú lateral (☰) pulsa «Lectura Anual» para recorrer los 66 libros y 1.189 capítulos en modalidad Canónica o Equilibrada (AT + NT + Salmos), con racha diaria y reajuste «Ponerme al día».',
+        pointerLabel: '📅 Pulsa aquí: Lectura Anual',
+        demoKind: TourDemoKind.annualReadingPlan,
+        tabIndex: 0,
+        onPrepareStep: () async {
+          await onPrepareDrawerStep?.call(tourDrawerReadingPlanKey);
+        },
+        targetKeyResolver: () =>
+            tourDrawerReadingPlanKey ?? tourDrawerButtonKey ?? bibleKey,
+      ),
+
+      // Paso 2: NOVEDAD v1.6.0 — Notificaciones Diarias en Pantalla Bloqueada (Drawer → Ajustes)
+      TourStepConfig(
+        badge: 'NOVEDAD v1.6.0',
+        isNewFeature: true,
+        icon: Icons.notifications_active_rounded,
+        title: 'Recordatorios Diarios en Pantalla Bloqueada',
+        description:
+            'Configura tu hora diaria (y recordatorio nocturno opcional si faltó leer hoy) desde Lectura Anual o en «Ajustes del Sistema». Recibirás tus pasajes 100% offline incluso en la pantalla bloqueada.',
+        pointerLabel: '⚙️ Ajustes y Recordatorios',
+        demoKind: TourDemoKind.dailyNotifications,
+        tabIndex: 0,
+        onPrepareStep: () async {
+          await onPrepareDrawerStep?.call(tourDrawerSettingsKey);
+        },
+        targetKeyResolver: () =>
+            tourDrawerSettingsKey ?? tourDrawerReadingPlanKey ?? tourDrawerButtonKey ?? bibleKey,
+      ),
+
+      // Paso 3: NOVEDAD v1.6.0 — Diario «¿Qué entendiste?» en Mi Estudio (botón exacto junto a ☀️/🌙)
+      TourStepConfig(
+        badge: 'NOVEDAD v1.6.0',
+        isNewFeature: true,
+        icon: Icons.auto_stories_rounded,
+        title: 'Comprensión y Reflexión «¿Qué entendiste?»',
+        description:
+            'Al completar tu lectura diaria respondes preguntas con citas interlineales y guardas tu reflexión personal. En «Mi Estudio», pulsa este botón de libro junto al icono claro/oscuro (☀️/🌙) para abrir directamente tu Diario Anual de Reflexiones.',
+        pointerLabel: '📖 Diario «¿Qué entendiste?»',
+        demoKind: TourDemoKind.comprehensionJournal,
+        tabIndex: 2,
+        onPrepareStep: onCloseDrawerStep,
+        targetKeyResolver: () =>
+            tourStudyReflectionsKey ?? tourBottomNavStudyKey ?? studyTabsKey,
+      ),
+
+      // Paso 4: Vista Paralela de 9 Capas y Referencias Cruzadas TSK
+      TourStepConfig(
+        badge: 'EXÉGESIS AVANZADA',
+        icon: Icons.view_column_rounded,
+        title: 'Vista Paralela (9 Capas) y Referencias TSK',
+        description:
+            'Contrasta RV1960, Biblia del Oso (1569), RV1602, RV1909, VBL, Literal, Hebreo/Griego, Septuaginta LXX y KJV, junto con más de 344.000 referencias cruzadas offline.',
+        pointerLabel: '⚖️ Vista Paralela y TSK',
+        demoKind: TourDemoKind.chapterUnfold,
+        tabIndex: 0,
+        onPrepareStep: () async {
+          await onCloseDrawerStep?.call();
+          await onPrepareBibleStep?.call();
+        },
+        targetKeyResolver: () =>
+            tourParallelButtonKey ??
+            tourCrossRefChipKey ??
+            bibleVerseKeyResolver?.call() ??
+            bibleKey,
+      ),
+
+      // Paso 5: Enciclopedia Bíblica (abre Drawer y señala Resumen 66 Libros + Biografías)
+      TourStepConfig(
+        badge: 'ENCICLOPEDIA BÍBLICA',
+        icon: Icons.history_edu_rounded,
+        title: 'Resumen de 66 Libros y 35 Biografías',
+        description:
+            'En el menú lateral encontrarás el Resumen de los 66 Libros y las Biografías de los 35 Escritores con autor, fecha, contexto histórico, temas doctrinales y aplicación práctica.',
+        pointerLabel: '📜 66 Libros y Biografías',
+        demoKind: TourDemoKind.futureModule,
+        tabIndex: 0,
+        onPrepareStep: () async {
+          await onPrepareDrawerStep?.call(tourDrawerEncyclopediaKey);
+        },
+        targetKeyResolver: () =>
+            tourDrawerEncyclopediaKey ?? tourBookSummaryButtonKey ?? bibleKey,
+      ),
+
+      // Paso 6: Diccionario Strong Enriquecido
+      TourStepConfig(
+        badge: 'LÉXICO STRONG',
+        icon: Icons.translate_rounded,
+        title: '14.197 Raíces Hebreas y Griegas',
+        description:
+            'Explora derivaciones completas, definiciones STEPBible, similitudes teológicas y árboles de palabras derivadas 100% offline.',
+        pointerLabel: '🔤 Diccionario Strong',
+        demoKind: TourDemoKind.typewriterDictionary,
+        tabIndex: 1,
+        onPrepareStep: onCloseDrawerStep,
+        targetKeyResolver: () => tourBottomNavDictionaryKey ?? dictionaryControlsKey,
+      ),
+
+      // Paso 7: Tema Claro / Oscuro Pergamino Alejandrino
+      TourStepConfig(
+        badge: 'PERGAMINO ALEJANDRINO',
+        icon: Icons.light_mode_rounded,
+        title: 'Modo Pergamino Diurno / Códice Noche',
+        description:
+            'Cambia al instante entre Tema Claro y Tema Oscuro con contraste WCAG AAA pulsando el icono de sol y luna en la barra superior.',
+        pointerLabel: '☀️/🌙 Alternar tema',
+        demoKind: TourDemoKind.readingPreferences,
+        tabIndex: 0,
+        onPrepareStep: onCloseDrawerStep,
+        targetKeyResolver: () => tourThemeToggleKey ?? bibleKey,
+      ),
+
+      // Paso 8: Ayuda Permanente (abre Drawer y señala Guía de Uso v1.6.0)
+      TourStepConfig(
+        badge: 'AYUDA PERMANENTE',
+        icon: Icons.explore_rounded,
+        title: 'Repite esta Guía cuando Desees',
+        description:
+            'Vuelve a abrir la Guía de Uso v1.6.0 en cualquier momento pulsando directamente aquí en el menú lateral o en Ajustes ➔ Ver guía de uso.',
+        pointerLabel: '🧭 Guía de Uso v1.6.0',
+        demoKind: TourDemoKind.replayGuide,
+        tabIndex: 0,
+        onPrepareStep: () async {
+          await onPrepareDrawerStep?.call(tourDrawerGuideKey);
+        },
+        targetKeyResolver: () =>
+            tourDrawerGuideKey ?? tourDrawerButtonKey ?? bibleKey,
       ),
     ];
   }

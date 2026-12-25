@@ -11,9 +11,12 @@ import '../core/update/update_dialog.dart';
 import '../core/update/update_model.dart';
 import '../core/update/update_service.dart';
 import '../core/update/whats_new_dialog.dart';
+import '../data/reading_plan_models.dart';
+import '../data/reading_plan_service.dart';
 import '../data/study_service.dart';
 import '../features/bible/bible_screen.dart';
 import '../features/dictionary/dictionary_screen.dart';
+import '../features/reading_plan/annual_reading_plan_screen.dart';
 import '../features/search/global_search_screen.dart';
 import '../features/authors/biblical_authors_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -56,12 +59,19 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   final GlobalKey _tourDerivedFamilyKey = GlobalKey(debugLabel: 'tourDerivedFamily');
   final GlobalKey _tourParallelButtonKey = GlobalKey(debugLabel: 'tourParallelButton');
   final GlobalKey _tourCrossRefChipKey = GlobalKey(debugLabel: 'tourCrossRefChip');
+  final GlobalKey _tourDrawerReadingPlanKey = GlobalKey(debugLabel: 'tourDrawerReadingPlan');
+  final GlobalKey _tourDrawerEncyclopediaKey = GlobalKey(debugLabel: 'tourDrawerEncyclopedia');
+  final GlobalKey _tourDrawerSearchKey = GlobalKey(debugLabel: 'tourDrawerSearch');
+  final GlobalKey _tourDrawerSettingsKey = GlobalKey(debugLabel: 'tourDrawerSettings');
+  final GlobalKey _tourDrawerGuideKey = GlobalKey(debugLabel: 'tourDrawerGuide');
+  final GlobalKey _tourStudyReflectionsKey = GlobalKey(debugLabel: 'tourStudyReflections');
 
   Timer? _updateTimer;
   Timer? _periodicUpdateTimer;
   Timer? _autoTourTimer;
   Timer? _preloadWatchTimer;
   StreamSubscription<AppReleaseInfo>? _notificationTapSub;
+  StreamSubscription<Map<String, dynamic>>? _readingPlanNotifSub;
   String? _lastInAppPromptTag;
   String? _watchingPreloadVersion;
 
@@ -83,6 +93,7 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _autoTourTimer?.cancel();
     _preloadWatchTimer?.cancel();
     _notificationTapSub?.cancel();
+    _readingPlanNotifSub?.cancel();
     super.dispose();
   }
 
@@ -149,6 +160,17 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     UpdateService.instance.ensureFcmSubscribed();
     UpdateService.instance.ensurePeriodicReminderScheduled();
 
+    ReadingPlanService.instance.initializeNativeBridge();
+    _readingPlanNotifSub =
+        ReadingPlanService.instance.onNotificationTappedStream.listen((payload) {
+      if (!mounted) return;
+      if (_showInteractiveTour) {
+        setState(() => _showInteractiveTour = false);
+      }
+      final dayNum = (payload['dayNumber'] as num?)?.toInt();
+      _openReadingPlan(focusDayNumber: (dayNum != null && dayNum > 0) ? dayNum : null);
+    });
+
     _notificationTapSub = UpdateService.instance.onNotificationTapStream.listen((release) {
       if (!mounted) return;
       if (_showInteractiveTour) {
@@ -183,6 +205,18 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           pendingRelease,
           isDemo: pendingRelease.isDemo,
           forceMandatory: isMandatory,
+        );
+        return;
+      }
+
+      // 1b. Verificar si la app fue abierta desde la notificación diaria del Plan de Lectura Anual (pantalla bloqueada/bandeja)
+      final pendingReadingLink =
+          await ReadingPlanService.instance.consumePendingDeepLink();
+      if (!mounted) return;
+      if (pendingReadingLink != null) {
+        final dayNum = (pendingReadingLink['dayNumber'] as num?)?.toInt();
+        _openReadingPlan(
+          focusDayNumber: (dayNum != null && dayNum > 0) ? dayNum : null,
         );
         return;
       }
@@ -413,6 +447,32 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     });
   }
 
+  void _openPlanChapter(ReadingPlanDay day, ReadingChapterTarget target) {
+    ReadingPlanService.instance.setActiveSession(
+      ActiveReadingSession(
+        planId: day.planId,
+        dayNumber: day.dayNumber,
+        dayTitle: day.title,
+        passagesLabel: day.passagesLabel,
+        chapters: day.chapterTargets,
+      ),
+    );
+    _navigateToVerse(target.bookId, target.chapter, 1);
+  }
+
+  void _openReadingPlan({int initialTabIndex = 0, int? focusDayNumber}) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AnnualReadingPlanScreen(
+          initialTabIndex: initialTabIndex,
+          focusDayNumber: focusDayNumber,
+          onOpenVerse: _navigateToVerse,
+          onOpenPlanChapter: _openPlanChapter,
+        ),
+      ),
+    );
+  }
+
   void _openBookSummaries() {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -464,6 +524,38 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _openDrawerAndFocus(GlobalKey? targetKey) async {
+    if (!mounted) return;
+    final scaffoldState = _scaffoldKey.currentState;
+    if (scaffoldState == null) return;
+    if (!scaffoldState.isDrawerOpen) {
+      scaffoldState.openDrawer();
+      // Esperar a que la animación nativa de apertura del Drawer finalice (~250ms)
+      await Future<void>.delayed(const Duration(milliseconds: 340));
+    }
+    if (!mounted) return;
+    final ctx = targetKey?.currentContext;
+    if (ctx != null && ctx.mounted) {
+      try {
+        await Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: 0.35,
+        );
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _closeDrawerIfOpen() async {
+    if (!mounted) return;
+    final scaffoldState = _scaffoldKey.currentState;
+    if (scaffoldState != null && scaffoldState.isDrawerOpen) {
+      scaffoldState.closeDrawer();
+      await Future<void>.delayed(const Duration(milliseconds: 260));
+    }
+  }
+
   List<TourStepConfig> _buildTourSteps() {
     return TourStepsFactory.getStepsForVersion(
       version: _tourVersionLabel,
@@ -481,7 +573,13 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       tourBottomNavDictionaryKey: _tourBottomNavDictionaryKey,
       tourBottomNavStudyKey: _tourBottomNavStudyKey,
       tourBookSummaryButtonKey: _tourBookSummaryButtonKey,
+      tourDrawerReadingPlanKey: _tourDrawerReadingPlanKey,
+      tourDrawerEncyclopediaKey: _tourDrawerEncyclopediaKey,
+      tourDrawerSearchKey: _tourDrawerSearchKey,
       tourDrawerTheologicalKey: _tourDrawerTheologicalKey,
+      tourDrawerSettingsKey: _tourDrawerSettingsKey,
+      tourDrawerGuideKey: _tourDrawerGuideKey,
+      tourStudyReflectionsKey: _tourStudyReflectionsKey,
       tourThemeToggleKey: _tourThemeToggleKey,
       tourChapterModeButtonKey: _tourChapterModeKey,
       tourTypographyButtonKey: _tourTypographyKey,
@@ -491,6 +589,8 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       tourDerivedFamilyKey: _tourDerivedFamilyKey,
       tourParallelButtonKey: _tourParallelButtonKey,
       tourCrossRefChipKey: _tourCrossRefChipKey,
+      onPrepareDrawerStep: _openDrawerAndFocus,
+      onCloseDrawerStep: _closeDrawerIfOpen,
       onPrepareBibleStep: () async {
         await _bibleKey.currentState?.prepareForInteractiveTourStep1();
       },
@@ -542,7 +642,9 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         key: _studyKey,
         onOpenVerse: _navigateToVerse,
         tourTabsKey: _studyTabsKey,
+        tourReflectionsButtonKey: _tourStudyReflectionsKey,
         onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+        onOpenReadingReflections: () => _openReadingPlan(initialTabIndex: 2),
       ),
     ];
 
@@ -554,13 +656,19 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         Scaffold(
           key: _scaffoldKey,
           drawer: BereaDrawer(
+            onOpenReadingPlan: _openReadingPlan,
             onOpenBookSummaries: _openBookSummaries,
             onOpenAuthors: _openAuthors,
             onOpenSearch: _openGlobalSearch,
             onSelectTheologicalHighlight: _openTheologicalFilter,
             onOpenSettings: _openSettings,
             onStartTour: startInteractiveTour,
+            tourReadingPlanKey: _tourDrawerReadingPlanKey,
+            tourEncyclopediaKey: _tourDrawerEncyclopediaKey,
+            tourSearchKey: _tourDrawerSearchKey,
             tourTheologicalKey: _tourDrawerTheologicalKey,
+            tourSettingsKey: _tourDrawerSettingsKey,
+            tourGuideKey: _tourDrawerGuideKey,
           ),
           body: IndexedStack(index: _index, children: screens),
           bottomNavigationBar: Container(
@@ -615,12 +723,18 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               }
             },
             onFinish: () {
+              if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+                _scaffoldKey.currentState?.closeDrawer();
+              }
               setState(() {
                 _showInteractiveTour = false;
                 _index = 0;
               });
             },
             onSkip: () {
+              if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+                _scaffoldKey.currentState?.closeDrawer();
+              }
               setState(() {
                 _showInteractiveTour = false;
               });

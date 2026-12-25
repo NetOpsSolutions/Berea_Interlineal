@@ -16,8 +16,10 @@ class StudyScreen extends StatefulWidget {
   final StudyNotesFilter initialNotesFilter;
   final String initialHighlightColorFilter;
   final GlobalKey? tourTabsKey;
+  final GlobalKey? tourReflectionsButtonKey;
 
   final VoidCallback? onOpenDrawer;
+  final VoidCallback? onOpenReadingReflections;
 
   const StudyScreen({
     super.key,
@@ -26,7 +28,9 @@ class StudyScreen extends StatefulWidget {
     this.initialNotesFilter = StudyNotesFilter.all,
     this.initialHighlightColorFilter = 'all',
     this.tourTabsKey,
+    this.tourReflectionsButtonKey,
     this.onOpenDrawer,
+    this.onOpenReadingReflections,
   });
 
   @override
@@ -105,6 +109,13 @@ class StudyScreenState extends State<StudyScreen> with SingleTickerProviderState
                 : null,
             title: const Text('Mi Estudio'),
             actions: [
+              if (widget.onOpenReadingReflections != null)
+                IconButton(
+                  key: widget.tourReflectionsButtonKey,
+                  icon: const Icon(Icons.auto_stories_rounded),
+                  tooltip: 'Diario Anual «¿Qué entendiste?»',
+                  onPressed: widget.onOpenReadingReflections,
+                ),
               IconButton(
                 icon: Icon(
                   theme.brightness == Brightness.dark

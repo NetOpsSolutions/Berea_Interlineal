@@ -46,3 +46,7 @@
 -keep class com.netopssolutions.berea_interlineal.BereaFirebaseMessagingService { *; }
 -keep class com.netopssolutions.berea_interlineal.BereaInstallResultReceiver { *; }
 -keep class com.netopssolutions.berea_interlineal.BereaPackageReplacedReceiver { *; }
+-keep class com.netopssolutions.berea_interlineal.DailyReadingAlarmReceiver { *; }
+-keep class com.netopssolutions.berea_interlineal.DailyReadingBootReceiver { *; }
+-keep class com.netopssolutions.berea_interlineal.DailyReadingRescheduleWorker { *; }
+-keep class com.netopssolutions.berea_interlineal.DailyReadingScheduler { *; }

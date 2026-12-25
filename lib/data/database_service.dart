@@ -9,6 +9,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'book_catalog.dart';
 import 'models.dart';
+import 'reading_plan_models.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._();
@@ -1088,5 +1089,194 @@ class DatabaseService {
       if (kDebugMode) debugPrint('[DatabaseService] Error getParallelVerseBundle: $e');
     }
     return ParallelVerseBundle(baseVerse: verse, texts: texts);
+  }
+
+  // -------------------------------------------------------------------------
+  // PLAN DE LECTURA ANUAL (v1.6.0): 365 DÍAS Y PREGUNTAS '¿QUÉ ENTENDISTE?'
+  // -------------------------------------------------------------------------
+
+  List<ReadingPlan>? _cachedReadingPlans;
+  final Map<String, List<ReadingPlanDay>> _cachedPlanDays = {};
+
+  Future<List<ReadingPlan>> getReadingPlans() async {
+    if (_cachedReadingPlans != null) return _cachedReadingPlans!;
+    await initialize();
+    if (_memoryMode) {
+      _cachedReadingPlans = ReadingPlan.defaultCatalog;
+      return _cachedReadingPlans!;
+    }
+    final db = _db!;
+    try {
+      final rows = await db.query('reading_plans', orderBy: 'plan_id DESC');
+      if (rows.isEmpty) {
+        _cachedReadingPlans = ReadingPlan.defaultCatalog;
+      } else {
+        final list = rows.map((r) => ReadingPlan.fromMap(r)).toList();
+        // Garantizar canonical_365 primero por defecto
+        list.sort((a, b) {
+          if (a.planId == 'canonical_365') return -1;
+          if (b.planId == 'canonical_365') return 1;
+          return a.planId.compareTo(b.planId);
+        });
+        _cachedReadingPlans = list;
+      }
+      return _cachedReadingPlans!;
+    } catch (e) {
+      if (kDebugMode) debugPrint('[DatabaseService] Error getReadingPlans: $e');
+      _cachedReadingPlans = ReadingPlan.defaultCatalog;
+      return _cachedReadingPlans!;
+    }
+  }
+
+  Future<List<ReadingPlanDay>> getReadingPlanDays(String planId) async {
+    if (_cachedPlanDays.containsKey(planId)) {
+      return _cachedPlanDays[planId]!;
+    }
+    await initialize();
+    if (_memoryMode) {
+      final fallback = _buildMemoryFallbackDays(planId);
+      _cachedPlanDays[planId] = fallback;
+      return fallback;
+    }
+    final db = _db!;
+    try {
+      final rows = await db.query(
+        'reading_plan_days',
+        where: 'plan_id = ?',
+        whereArgs: [planId],
+        orderBy: 'day_number ASC',
+      );
+      final list = rows.map((r) => ReadingPlanDay.fromMap(r)).toList();
+      if (list.isNotEmpty) {
+        _cachedPlanDays[planId] = list;
+        return list;
+      }
+      return _buildMemoryFallbackDays(planId);
+    } catch (e) {
+      if (kDebugMode) debugPrint('[DatabaseService] Error getReadingPlanDays: $e');
+      return _buildMemoryFallbackDays(planId);
+    }
+  }
+
+  Future<ReadingPlanDay?> getReadingPlanDay(String planId, int dayNumber) async {
+    final days = await getReadingPlanDays(planId);
+    for (final d in days) {
+      if (d.dayNumber == dayNumber) return d;
+    }
+    return null;
+  }
+
+  Future<List<ComprehensionQuestion>> getReadingPlanQuestions(
+    String planId,
+    int dayNumber,
+  ) async {
+    await initialize();
+    if (_memoryMode) {
+      return _buildMemoryFallbackQuestions(planId, dayNumber);
+    }
+    final db = _db!;
+    try {
+      final rows = await db.query(
+        'reading_plan_questions',
+        where: 'plan_id = ? AND day_number = ?',
+        whereArgs: [planId, dayNumber],
+        orderBy: 'question_order ASC',
+      );
+      if (rows.isEmpty) {
+        return _buildMemoryFallbackQuestions(planId, dayNumber);
+      }
+      return rows.map((r) => ComprehensionQuestion.fromMap(r)).toList();
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[DatabaseService] Error getReadingPlanQuestions: $e');
+      }
+      return _buildMemoryFallbackQuestions(planId, dayNumber);
+    }
+  }
+
+  /// Respaldo determinístico de 365 días / 1.189 capítulos exactos para modo memoria/pruebas host.
+  List<ReadingPlanDay> _buildMemoryFallbackDays(String planId) {
+    final allChapters = <MapEntry<String, int>>[];
+    for (final b in BookCatalog.all) {
+      for (int ch = 1; ch <= b.chapters; ch++) {
+        allChapters.add(MapEntry(b.id, ch));
+      }
+    }
+    // 271 días de 3 capítulos + 94 días de 4 capítulos = 1.189 capítulos exactos
+    final days = <ReadingPlanDay>[];
+    int cursor = 0;
+    for (int d = 1; d <= 365; d++) {
+      final count = d <= 94 ? 4 : 3;
+      final slice = allChapters.sublist(cursor, cursor + count);
+      cursor += count;
+      final grouped = <ReadingPassageRef>[];
+      for (final entry in slice) {
+        if (grouped.isNotEmpty && grouped.last.bookId == entry.key) {
+          grouped[grouped.length - 1] = ReadingPassageRef(
+            bookId: entry.key,
+            chapters: [...grouped.last.chapters, entry.value],
+          );
+        } else {
+          grouped.add(ReadingPassageRef(
+            bookId: entry.key,
+            chapters: [entry.value],
+          ));
+        }
+      }
+      final label = grouped.map((g) => g.formattedLabel).join('; ');
+      final firstBook = BookCatalog.nameById(slice.first.key);
+      days.add(ReadingPlanDay(
+        id: d,
+        planId: planId,
+        dayNumber: d,
+        title: '$firstBook — Lectura del Día $d',
+        passagesLabel: label,
+        passages: grouped,
+        estimatedMinutes: 11,
+        reflectionPrompt:
+            '¿Qué verdad práctica de $label deseas aplicar hoy a tu vida?',
+        keyVerseRef: '${slice.first.key} ${slice.first.value}:1',
+      ));
+    }
+    return days;
+  }
+
+  List<ComprehensionQuestion> _buildMemoryFallbackQuestions(
+    String planId,
+    int dayNumber,
+  ) {
+    return [
+      ComprehensionQuestion(
+        id: dayNumber * 10 + 1,
+        planId: planId,
+        dayNumber: dayNumber,
+        questionOrder: 1,
+        questionText:
+            '¿En qué día de la creación formó Dios al hombre y a la mujer a su imagen y semejanza?',
+        options: const ['Día cuarto', 'Día quinto', 'Día sexto', 'Día séptimo'],
+        correctIndex: 2,
+        explanation:
+            'En Génesis 1:26-31 Dios crea al ser humano a su imagen en el sexto día y ve que todo era bueno en gran manera.',
+        verseRef: 'Gn 1:27',
+      ),
+      ComprehensionQuestion(
+        id: dayNumber * 10 + 2,
+        planId: planId,
+        dayNumber: dayNumber,
+        questionOrder: 2,
+        questionText:
+            '¿Cuál fue la primera promesa de redención (protoevangelio) declarada por Dios tras la caída en Génesis 3?',
+        options: const [
+          'El arco iris en las nubes',
+          'La simiente de la mujer herirá la cabeza de la serpiente',
+          'El pacto con Abraham',
+          'El arca de Noé',
+        ],
+        correctIndex: 1,
+        explanation:
+            'Génesis 3:15 anuncia que la simiente de la mujer herirá la cabeza de la serpiente.',
+        verseRef: 'Gn 3:15',
+      ),
+    ];
   }
 }

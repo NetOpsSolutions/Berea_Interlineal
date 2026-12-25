@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
 import 'data/database_service.dart';
+import 'data/reading_plan_service.dart';
 import 'data/study_service.dart';
 import 'features/splash/splash_screen.dart';
 
@@ -11,8 +12,9 @@ void main() async {
   // Inicializar marcadores, notas personales, historial y preferencias de tema
   await StudyService.instance.initialize();
 
-  // Iniciar la preparación de la base de datos en segundo plano
+  // Iniciar la preparación de la base de datos y el Plan Anual en segundo plano
   DatabaseService.instance.initialize();
+  ReadingPlanService.instance.initialize();
 
   runApp(const BereaApp());
 }

@@ -26,8 +26,8 @@ class UpdateService extends ChangeNotifier {
 
   static const String githubOwner = 'NetOpsSolutions';
   static const String githubRepo = 'Berea_Interlineal';
-  static const String fallbackVersion = '1.5.0';
-  static const int fallbackBuildNumber = 12;
+  static const String fallbackVersion = '1.6.0';
+  static const int fallbackBuildNumber = 13;
   static const String fcmUpdateTopic = 'berea_updates';
   static const String _prefMandatoryReleaseKey = 'logos_cached_mandatory_release_v1';
   static const String _prefLastLaunchedVersionKey = 'logos_last_launched_version_v1';
