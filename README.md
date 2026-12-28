@@ -1,9 +1,9 @@
 # 📖 Berea Interlineal
 
 **Biblia Interlineal de Estudio** — BHS Hebreo · Tischendorf Griego · Reina-Valera 1960  
-Con diccionarios Strong hebreo y griego (**14.197 raíces**), léxico académico extendido STEPBible, análisis morfológico, relaciones léxicas Strong, enciclopedia bíblica (66 libros y 35 biografías) y herramientas de estudio personal 100% offline.
+Con diccionarios Strong hebreo y griego (**14.197 raíces**), léxico académico extendido STEPBible, **344.742 referencias cruzadas TSK**, **vistas paralelas en 9 capas**, análisis morfológico, relaciones léxicas Strong, enciclopedia bíblica (66 libros y 35 biografías) y herramientas de estudio personal 100% offline.
 
-> 📦 Repositorio oficial: [NetOpsSolutions/Berea_Interlineal](https://github.com/NetOpsSolutions/Berea_Interlineal) · **Última versión oficial publicada:** [v1.4.0 (Descargar APK)](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.4.0) · **Distribución directa vía GitHub Releases (OTA)**
+> 📦 Repositorio oficial: [NetOpsSolutions/Berea_Interlineal](https://github.com/NetOpsSolutions/Berea_Interlineal) · **Última versión oficial publicada:** [v1.5.0 (Descargar APK)](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.5.0) · **Distribución directa vía GitHub Releases (OTA + Push FCM)**
 
 ---
 
@@ -11,24 +11,42 @@ Con diccionarios Strong hebreo y griego (**14.197 raíces**), léxico académico
 
 | Módulo | Descripción |
 |---|---|
-| 📖 **Biblia Interlineal Completa (100% Canónica)** | 66 libros, 1.189 capítulos y 31.100 versículos completos (BHS Hebreo / Tischendorf Griego + RV1960), lectura por capítulo completo con gestos *swipe*, expansión interlineal ultra-fluida al toque, fonética, morfología y modo Lectura Fluida |
-| 🔤 **Diccionarios Strong + Léxico STEPBible** | **14.197 raíces íntegras** (8.674 hebreas + 5.523 griegas) con 100% de derivaciones etimológicas, distintivo de raíz primaria (cero guiones vacíos), definiciones extendidas STEPBible (Tyndale House Cambridge) en español, hipervínculos táctiles y acordeón de ocurrencias por libro |
+| 📖 **Biblia Interlineal Completa (100% Canónica)** | 66 libros, 1.189 capítulos y 31.100 versículos completos (BHS Hebreo / Tischendorf Griego + RV1960), lectura por capítulo completo con gestos *swipe*, expansión interlineal ultra-fluida al toque, fonética, morfología, modo Lectura Fluida, reanudación automática de última lectura y copiado formateado estilo WhatsApp |
+| 🔗 **Referencias Cruzadas TSK (~344.742 Vínculos Offline)** | Integración completa del *Treasury of Scripture Knowledge (TSK / OpenBible.info)* indexada en SQLite (`< 3 ms`, 0 referencias huérfanas) con filtros (*Todas*, *Más relevantes*, *AT*, *NT*, *AT ↔ NT*), vista previa táctil en cada versículo y navegación encadenada en rangos completos (`QuickVerseModalSheet`) con historial (*breadcrumbs*) y retorno instantáneo |
+| 📑 **Vista Paralela (9 Capas) y Comparador Multi-Versión** | Contrasta sin conexión **RV1960**, **Literal Interlineal**, **Original BHS/Koiné**, **Biblia del Oso (1569)**, **RV1602 (del Cántaro)**, **RV1909**, **VBL**, **Septuaginta LXX (AT)** y **KJV (1769)** mediante el Comparador Rápido por versículo o la Vista Paralela de capítulo completo con diseño responsivo (tarjetas apiladas en móvil vertical / *split-screen* de 2 columnas en tablet u horizontal) |
+| 🔤 **Diccionarios Strong + Léxico STEPBible** | **14.197 raíces íntegras** (8.674 hebreas + 5.523 griegas) con 100% de derivaciones etimológicas, distintivo de raíz primaria (cero guiones vacíos), definiciones extendidas STEPBible (Tyndale House Cambridge) en español, hipervínculos táctiles, acordeón de ocurrencias por libro y copiado formateado |
 | ⚖️ **Módulo Exegético y Relaciones Strong** | Similitudes y contrastes teológicos en pastillas táctiles doradas, Árbol de Familia de Palabras Derivadas con buscador interno y carga progresiva, respaldados por `strong_relations` y tarjetas desplegables en el Diccionario |
-| 📜 **Resumen Canónico de los 66 Libros** | Enciclopedia bíblica offline con autoría verificada, número de capítulos, destinatarios, fecha de redacción, contexto histórico con estructura panorámica, ejes doctrinales, sección **«✝ Cristo en el libro»** y aplicación práctica diaria |
+| 📜 **Resumen Canónico de los 66 Libros** | Enciclopedia bíblica offline con autoría verificada, número de capítulos, destinatarios, fecha de redacción, contexto histórico con estructura panorámica, ejes doctrinales, sección **«✝ Cristo en el libro»**, aplicación práctica diaria y selección/copiado libre |
 | 👤 **Biografías de 35 Escritores Sagrados** | Fichas enriquecidas con grafía original hebrea/griega, etimología y trasfondo, llamamiento y ministerio, hitos literarios, legado mesiánico, códigos Strong enlazados y vista rápida de versículos (`QuickVerseModalSheet`) |
 | 🚪 **Navegación Híbrida y Persiana (`BereaDrawer` ☰)** | Barra inferior limpia de 3 accesos esenciales (Biblia, Diccionario, Mi Estudio) y menú persiana lateral con acceso directo a Resúmenes, Biografías, Búsqueda Global, Filtros Teológicos, Ajustes y Guía de Uso |
 | 🔍 **Búsqueda Global Unificada** | Búsqueda simultánea e instantánea en todo el texto bíblico, citas y diccionarios Strong AT y NT |
 | 🔤 **Tipografías Académicas SIL OFL** | Fuentes nativas offline: *Ezra SIL* y *Frank Ruhl Libre* (Hebreo con nikud/cantilaciones) y *Cardo* / *Gentium Plus* (Griego Koiné politónico) configurables desde el selector «TT» |
 | 📜 **Pergamino Alejandrino y Alternador Sol/Luna (☀️/🌙)** | Entorno visual solemne inspirado en códices antiguos (`#F5EEDB` en Modo Claro, `#181412` en Modo Oscuro) con contraste WCAG AAA y cambio instantáneo de tema en la barra superior y en la persiana lateral |
 | 🔖 **Mi Estudio y 5 Resaltadores Teológicos** | Marcadores, notas de versículo, notas Strong, historial y resaltado en 5 categorías teológicas (*Promesas, Mandamientos, Atributos de Dios, Advertencias, Profecía*) con filtros rápidos desde la persiana y persistencia ACID en SQLite (`logos_user_data.db`) |
-| 🧭 **Guía Visual Interactiva (9 Pasos)** | Recorrido contextual tipo *coach-mark* que se muestra automáticamente tras actualizar y puede repetirse en cualquier momento desde el menú o Ajustes |
-| 🔄 **Actualizador OTA Inteligente** | Estrategia híbrida 4 en 1 con detección automática de procesador (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `universal`), soporte ETag (`HTTP 304`), avisos nativos y descarga directa desde GitHub Releases |
+| 🧭 **Guía Visual Interactiva Contextual** | Recorrido guiado tipo *coach-mark* con apertura automática del menú lateral señalando cada módulo exacto, que presenta automáticamente las novedades tras actualizar y puede repetirse en cualquier momento |
+| 🔄 **Actualizador OTA Inteligente + Push FCM** | Notificaciones push instantáneas vía Firebase Cloud Messaging (`berea_updates`), autodetección nativa de CPU (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `universal`), pre-descarga silenciosa en Wi-Fi con verificación SHA-256, instalación en 1 toque (`PackageInstaller.Session`), soporte ETag (`HTTP 304`) y avisos de novedades post-actualización |
 
 ---
 
 ## 🚀 Historial de Versiones
 
-### [Versión 1.4.0](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.4.0) (Actual / Producción) — Enciclopedia Bíblica Enriquecida, Persiana de Estudio y Módulo Exegético Desplegable
+### [Versión 1.5.0](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.5.0) (Actual / Producción) — Fase 4: Referencias Cruzadas TSK, Vistas Paralelas (9 Capas), Copiado WhatsApp y Push FCM
+- **🔗 Referencias Cruzadas TSK (~344.742 Vínculos 100% Offline)**:
+  - Integración completa del *Treasury of Scripture Knowledge (TSK / OpenBible.info)* indexada en SQLite (`< 3 ms`, 0 referencias huérfanas).
+  - Filtros rápidos (*Todas*, *Más relevantes*, *Antiguo Testamento*, *Nuevo Testamento* y conexiones *AT ↔ NT*) más vista previa condensada con chips táctiles y botón **«Referencias (N)»** dentro de cada versículo expandido.
+  - `QuickVerseModalSheet` renovado con soporte para rangos completos (ej. *Isaías 53:4-6*), navegación encadenada entre referencias con historial (*breadcrumbs*) y retorno instantáneo sin perder el capítulo actual.
+- **⚖️ Vistas Paralelas y Comparador Multi-Versión (9 Capas Offline)**:
+  - Contrasta sin conexión **RV1960**, **Literal Interlineal**, **Original (BHS / Koiné)**, **Biblia del Oso (1569)**, **Reina-Valera 1602 (del Cántaro)**, **Reina-Valera 1909**, **Versión Biblia Libre (VBL)**, **Septuaginta (LXX en AT)** y **King James Version (KJV 1769)**.
+  - **Comparador Rápido (`⚖️ Comparar`)** por versículo con selección personalizable y copiado limpio al portapapeles.
+  - **Vista Paralela de Capítulo Completo** desde la barra superior (`[ Vers A ▾ ] ⇄ [ Vers B ▾ ]`) con bloqueo/intercambio inteligente para evitar versiones duplicadas y diseño responsivo automático: tarjetas apiladas en móvil vertical (`< 680dp`) y *split-screen* de 2 columnas alineadas en tablet u horizontal (`>= 680dp`).
+- **🧭 Experiencia de Estudio, Reanudación, Copiado WhatsApp y Guía Interactiva Renovada**:
+  - **Reanudación automática de lectura**: al volver a abrir la app retorna exactamente al último libro, capítulo y versículo leído.
+  - **Selección libre (`SelectionArea`) y copiado estilo WhatsApp** (`*negrita*` en títulos y sello `*_— Berea Interlineal (Hechos 17:11)_*`) en Resúmenes de 66 Libros, Biografías, Diccionario Strong, Detalle de Palabra, Comparador y Vista Rápida.
+  - **Guía Interactiva v1.5.0** mejorada con apertura automática del menú lateral (`BereaDrawer`) para señalar el módulo exacto en cada paso, preservando el 100% de `logos_user_data.db`.
+- **🔔 Notificaciones Push Instantáneas (Firebase FCM) y OTA Mejorado**:
+  - Suscripción nativa al tópico `berea_updates` para avisos inmediatos en segundo plano, pre-descarga silenciosa en Wi-Fi con verificación SHA-256, instalador nativo Android (`PackageInstaller.Session`), recordatorio WorkManager y soporte de actualizaciones obligatorias sin pérdida de datos.
+
+### [Versión 1.4.0](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.4.0) — Enciclopedia Bíblica Enriquecida, Persiana de Estudio y Módulo Exegético Desplegable
 - **📜 Resumen Canónico Enriquecido de los 66 Libros**:
   - Fichas ampliadas con autoría verificada, número de capítulos, destinatarios, fecha de redacción, contexto histórico con estructura panorámica, ejes doctrinales, sección destacada **«✝ Cristo en el libro»** y aplicación práctica diaria.
 - **👤 Biografías Enriquecidas de los 35 Escritores Sagrados**:
@@ -126,13 +144,13 @@ flutter build apk --release
 
 ---
 
-## 🔄 Sistema de Actualización OTA (GitHub Releases)
+## 🔄 Sistema de Actualización OTA y Push FCM (GitHub Releases)
 
-La aplicación consulta automáticamente el canal oficial de lanzamientos:
+La aplicación combina notificaciones push instantáneas vía **Firebase Cloud Messaging** (`berea_updates`) con sondeo condicional hacia el canal oficial de lanzamientos:
 ```
 GET https://api.github.com/repos/NetOpsSolutions/Berea_Interlineal/releases?per_page=5
 ```
-*Todos los dispositivos instalados desde versiones anteriores (v1.3.0 en adelante) reciben aviso de actualización hacia la última versión oficial publicada (**v1.4.0**) con autoselección de arquitectura CPU (`arm64-v8a`, `armeabi-v7a`, `x86_64` o `universal`).*
+*Todos los dispositivos instalados desde versiones anteriores (v1.3.0 en adelante) reciben aviso de actualización hacia la última versión oficial publicada (**v1.5.0**) con autoselección de arquitectura CPU (`arm64-v8a`, `armeabi-v7a`, `x86_64` o `universal`), verificación criptográfica SHA-256 y preservación íntegra de `logos_user_data.db`.*
 
 ---
 
@@ -142,6 +160,8 @@ Recursos de dominio público y licencias académicas abiertas:
 - **BHS**: Biblia Hebraica Stuttgartensia
 - **Tischendorf**: Texto griego del NT
 - **RV1960**: Reina-Valera 1960
+- **Traducciones paralelas**: Biblia del Oso (1569), RV1602, RV1909, Septuaginta LXX y KJV 1769 *(Dominio Público)*; Versión Biblia Libre — VBL *(CC BY-SA 4.0)*
+- **Referencias Cruzadas**: *Treasury of Scripture Knowledge* (TSK / OpenBible.info)
 - **Strong**: Concordancia Strong
 - **STEPBible**: Datos interlineales y léxico extendido (Tyndale House, Cambridge)
 - **Tipografías**: SIL Open Font License (OFL)
