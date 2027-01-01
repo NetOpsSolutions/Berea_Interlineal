@@ -1,9 +1,9 @@
 # 📖 Berea Interlineal
 
 **Biblia Interlineal de Estudio** — BHS Hebreo · Tischendorf Griego · Reina-Valera 1960  
-Con diccionarios Strong hebreo y griego (**14.197 raíces**), léxico académico extendido STEPBible, **344.742 referencias cruzadas TSK**, **vistas paralelas en 9 capas**, análisis morfológico, relaciones léxicas Strong, enciclopedia bíblica (66 libros y 35 biografías) y herramientas de estudio personal 100% offline.
+Con **Plan de Lectura Anual (365 días)**, recordatorios diarios en pantalla bloqueada, módulo interactivo **«¿Qué entendiste?»** con Diario Anual, diccionarios Strong hebreo y griego (**14.197 raíces**), léxico académico extendido STEPBible, **344.742 referencias cruzadas TSK**, **vistas paralelas en 9 capas**, análisis morfológico, relaciones léxicas Strong, enciclopedia bíblica (66 libros y 35 biografías) y herramientas de estudio personal 100% offline.
 
-> 📦 Repositorio oficial: [NetOpsSolutions/Berea_Interlineal](https://github.com/NetOpsSolutions/Berea_Interlineal) · **Última versión oficial publicada:** [v1.5.0 (Descargar APK)](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.5.0) · **Distribución directa vía GitHub Releases (OTA + Push FCM)**
+> 📦 Repositorio oficial: [NetOpsSolutions/Berea_Interlineal](https://github.com/NetOpsSolutions/Berea_Interlineal) · **Última versión oficial publicada:** [v1.6.0 (Descargar APK)](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.6.0) · **Distribución directa vía GitHub Releases (OTA + Push FCM)**
 
 ---
 
@@ -11,6 +11,9 @@ Con diccionarios Strong hebreo y griego (**14.197 raíces**), léxico académico
 
 | Módulo | Descripción |
 |---|---|
+| 📅 **Plan de Lectura Anual (365 Días = 1.189 Capítulos)** | Dos planes 100% offline (**Canónico Continuo** Gn → Ap y **Equilibrado** AT + NT + Salmos) con los 66 libros completos sin omisiones ni duplicados, calendario de 12 meses, racha diaria, modo Año Calendario o Inicio Personalizado, Día de Gracia (29 feb), botón **«Ponerme al día sin culpa»**, cambio entre planes sin perder avance y cintillo contextual en el lector bíblico |
+| 🔔 **Recordatorios Diarios en Pantalla Bloqueada (Offline)** | Canal dedicado de alta visibilidad (`IMPORTANCE_HIGH` + `VISIBILITY_PUBLIC`) con los capítulos exactos de hoy, hora principal editable, recordatorio nocturno opcional (solo si faltó leer hoy), supresión inteligente al completar el día, aplazamiento de 1 hora, reprogramación automática tras reinicio y apertura directa en 1 toque |
+| ✍️ **Módulo «¿Qué entendiste?» y Diario Anual SQLite** | Comprobación rápida de comprensión con **2.190 preguntas curadas offline** y citas bíblicas clickeables al interlineal (`QuickVerseModalSheet`), junto con preguntas guiadas de reflexión personal guardadas permanentemente en el Diario Anual (`logos_user_data.db` v3) con buscador, edición y acceso rápido desde *Lectura Anual* y *Mi Estudio* |
 | 📖 **Biblia Interlineal Completa (100% Canónica)** | 66 libros, 1.189 capítulos y 31.100 versículos completos (BHS Hebreo / Tischendorf Griego + RV1960), lectura por capítulo completo con gestos *swipe*, expansión interlineal ultra-fluida al toque, fonética, morfología, modo Lectura Fluida, reanudación automática de última lectura y copiado formateado estilo WhatsApp |
 | 🔗 **Referencias Cruzadas TSK (~344.742 Vínculos Offline)** | Integración completa del *Treasury of Scripture Knowledge (TSK / OpenBible.info)* indexada en SQLite (`< 3 ms`, 0 referencias huérfanas) con filtros (*Todas*, *Más relevantes*, *AT*, *NT*, *AT ↔ NT*), vista previa táctil en cada versículo y navegación encadenada en rangos completos (`QuickVerseModalSheet`) con historial (*breadcrumbs*) y retorno instantáneo |
 | 📑 **Vista Paralela (9 Capas) y Comparador Multi-Versión** | Contrasta sin conexión **RV1960**, **Literal Interlineal**, **Original BHS/Koiné**, **Biblia del Oso (1569)**, **RV1602 (del Cántaro)**, **RV1909**, **VBL**, **Septuaginta LXX (AT)** y **KJV (1769)** mediante el Comparador Rápido por versículo o la Vista Paralela de capítulo completo con diseño responsivo (tarjetas apiladas en móvil vertical / *split-screen* de 2 columnas en tablet u horizontal) |
@@ -18,19 +21,34 @@ Con diccionarios Strong hebreo y griego (**14.197 raíces**), léxico académico
 | ⚖️ **Módulo Exegético y Relaciones Strong** | Similitudes y contrastes teológicos en pastillas táctiles doradas, Árbol de Familia de Palabras Derivadas con buscador interno y carga progresiva, respaldados por `strong_relations` y tarjetas desplegables en el Diccionario |
 | 📜 **Resumen Canónico de los 66 Libros** | Enciclopedia bíblica offline con autoría verificada, número de capítulos, destinatarios, fecha de redacción, contexto histórico con estructura panorámica, ejes doctrinales, sección **«✝ Cristo en el libro»**, aplicación práctica diaria y selección/copiado libre |
 | 👤 **Biografías de 35 Escritores Sagrados** | Fichas enriquecidas con grafía original hebrea/griega, etimología y trasfondo, llamamiento y ministerio, hitos literarios, legado mesiánico, códigos Strong enlazados y vista rápida de versículos (`QuickVerseModalSheet`) |
-| 🚪 **Navegación Híbrida y Persiana (`BereaDrawer` ☰)** | Barra inferior limpia de 3 accesos esenciales (Biblia, Diccionario, Mi Estudio) y menú persiana lateral con acceso directo a Resúmenes, Biografías, Búsqueda Global, Filtros Teológicos, Ajustes y Guía de Uso |
+| 🚪 **Navegación Híbrida y Persiana (`BereaDrawer` ☰)** | Barra inferior limpia de 3 accesos esenciales (Biblia, Diccionario, Mi Estudio) y menú persiana lateral con acceso destacado a **Lectura Anual** (con progreso en vivo), Resúmenes, Biografías, Búsqueda Global, Filtros Teológicos, Ajustes y Guía de Uso |
 | 🔍 **Búsqueda Global Unificada** | Búsqueda simultánea e instantánea en todo el texto bíblico, citas y diccionarios Strong AT y NT |
 | 🔤 **Tipografías Académicas SIL OFL** | Fuentes nativas offline: *Ezra SIL* y *Frank Ruhl Libre* (Hebreo con nikud/cantilaciones) y *Cardo* / *Gentium Plus* (Griego Koiné politónico) configurables desde el selector «TT» |
 | 📜 **Pergamino Alejandrino y Alternador Sol/Luna (☀️/🌙)** | Entorno visual solemne inspirado en códices antiguos (`#F5EEDB` en Modo Claro, `#181412` en Modo Oscuro) con contraste WCAG AAA y cambio instantáneo de tema en la barra superior y en la persiana lateral |
-| 🔖 **Mi Estudio y 5 Resaltadores Teológicos** | Marcadores, notas de versículo, notas Strong, historial y resaltado en 5 categorías teológicas (*Promesas, Mandamientos, Atributos de Dios, Advertencias, Profecía*) con filtros rápidos desde la persiana y persistencia ACID en SQLite (`logos_user_data.db`) |
-| 🧭 **Guía Visual Interactiva Contextual** | Recorrido guiado tipo *coach-mark* con apertura automática del menú lateral señalando cada módulo exacto, que presenta automáticamente las novedades tras actualizar y puede repetirse en cualquier momento |
+| 🔖 **Mi Estudio y 5 Resaltadores Teológicos** | Marcadores, notas de versículo, notas Strong, historial, acceso directo al Diario de Reflexiones y resaltado en 5 categorías teológicas (*Promesas, Mandamientos, Atributos de Dios, Advertencias, Profecía*) con filtros rápidos desde la persiana y persistencia ACID en SQLite (`logos_user_data.db`) |
+| 🧭 **Guía Visual Interactiva Contextual** | Recorrido guiado tipo *coach-mark* con apertura automática del menú lateral señalando cada módulo exacto y recorrido directo hacia Lectura Anual y Reflexiones en Mi Estudio; se presenta automáticamente tras actualizar y puede repetirse en cualquier momento |
 | 🔄 **Actualizador OTA Inteligente + Push FCM** | Notificaciones push instantáneas vía Firebase Cloud Messaging (`berea_updates`), autodetección nativa de CPU (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `universal`), pre-descarga silenciosa en Wi-Fi con verificación SHA-256, instalación en 1 toque (`PackageInstaller.Session`), soporte ETag (`HTTP 304`) y avisos de novedades post-actualización |
 
 ---
 
 ## 🚀 Historial de Versiones
 
-### [Versión 1.5.0](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.5.0) (Actual / Producción) — Fase 4: Referencias Cruzadas TSK, Vistas Paralelas (9 Capas), Copiado WhatsApp y Push FCM
+### [Versión 1.6.0](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.6.0) (Actual / Producción) — Disciplina Bíblica Anual: Plan 365 Días, Notificaciones en Pantalla Bloqueada y Módulo «¿Qué entendiste?»
+- **📅 Plan de Lectura Anual de la Biblia (365 Días = 1.189 Capítulos Exactos)**:
+  - Acceso destacado **«📅 Lectura Anual»** en la parte superior del Menú Lateral (`BereaDrawer ☰`) con barra de progreso en vivo.
+  - **Dos modalidades completas 100% offline** (ambas cubren los 66 libros y 1.189 capítulos exactos sin omisiones ni duplicados, conservando capítulos leídos si decides cambiar de plan): **Plan Canónico Continuo** (*Génesis 1 → Apocalipsis 22*, con Salmos 119 equilibrado como jornada individual) y **Plan Equilibrado** (*AT + NT + Salmos/Proverbios* cada día).
+  - **Calendario anual de 12 meses** con filtros (*Todos*, *Pendientes*, *Completados*), modo *Año Calendario* o *Inicio Personalizado*, manejo del 29 de febrero como **«Día de Gracia y Repaso»**, racha diaria y botón **«Ponerme al día sin culpa»**.
+  - **Cintillo contextual en el Lector Bíblico**: al abrir un capítulo desde el Plan Anual aparece un control discreto para marcarlo como leído y avanzar al siguiente capítulo de la jornada.
+- **🔔 Notificaciones Diarias en Bandeja y Pantalla Bloqueada (100% Offline)**:
+  - Canal dedicado **`Lectura Anual Diaria`** (`berea_daily_reading`) con `IMPORTANCE_HIGH` y `VISIBILITY_PUBLIC` mostrando tus capítulos exactos de hoy incluso en pantalla bloqueada.
+  - Hora principal totalmente editable (sugerida `7:00 AM`) + recordatorio nocturno opcional y editable (`8:30 PM`, solo se envía si aún faltó completar el día), supresión inteligente al terminar la lectura, acción rápida **`⏰ Recordar en 1 h`**, reprogramación automática tras reinicio/zona horaria (`DailyReadingBootReceiver` + `WorkManager`) y apertura directa en 1 toque.
+- **✍️ Módulo Interactivo «¿Qué entendiste?» y Diario Anual SQLite**:
+  - **Comprobación de comprensión**: 3 preguntas curadas y verificadas para cada día del año (**2.190 preguntas offline**), con explicación pastoral y **citas clickeables** que abren directamente `QuickVerseModalSheet` en interlineal.
+  - **Diario Anual de Reflexiones**: preguntas guiadas (*Idea principal*, *Sobre Dios*, *Aplicación práctica* + pregunta específica del día) con persistencia ACID segura en `logos_user_data.db` (migración automática v2 → v3 preservando el 100% de tus datos previos), buscador instantáneo, edición y acceso rápido también desde la barra superior de **Mi Estudio**.
+- **🧭 Guía Interactiva Renovada v1.6.0**:
+  - Apertura automática del menú lateral señalando cada módulo exacto y recorrido directo hacia Lectura Anual, Notificaciones y el acceso al Diario de Reflexiones en Mi Estudio.
+
+### [Versión 1.5.0](https://github.com/NetOpsSolutions/Berea_Interlineal/releases/tag/v1.5.0) — Fase 4: Referencias Cruzadas TSK, Vistas Paralelas (9 Capas), Copiado WhatsApp y Push FCM
 - **🔗 Referencias Cruzadas TSK (~344.742 Vínculos 100% Offline)**:
   - Integración completa del *Treasury of Scripture Knowledge (TSK / OpenBible.info)* indexada en SQLite (`< 3 ms`, 0 referencias huérfanas).
   - Filtros rápidos (*Todas*, *Más relevantes*, *Antiguo Testamento*, *Nuevo Testamento* y conexiones *AT ↔ NT*) más vista previa condensada con chips táctiles y botón **«Referencias (N)»** dentro de cada versículo expandido.
@@ -150,7 +168,7 @@ La aplicación combina notificaciones push instantáneas vía **Firebase Cloud M
 ```
 GET https://api.github.com/repos/NetOpsSolutions/Berea_Interlineal/releases?per_page=5
 ```
-*Todos los dispositivos instalados desde versiones anteriores (v1.3.0 en adelante) reciben aviso de actualización hacia la última versión oficial publicada (**v1.5.0**) con autoselección de arquitectura CPU (`arm64-v8a`, `armeabi-v7a`, `x86_64` o `universal`), verificación criptográfica SHA-256 y preservación íntegra de `logos_user_data.db`.*
+*Todos los dispositivos instalados desde versiones anteriores (v1.3.0 en adelante) reciben aviso de actualización hacia la última versión oficial publicada (**v1.6.0**) con autoselección de arquitectura CPU (`arm64-v8a`, `armeabi-v7a`, `x86_64` o `universal`), verificación criptográfica SHA-256 y preservación íntegra de `logos_user_data.db`.*
 
 ---
 
