@@ -1,5 +1,6 @@
 import java.util.Properties
 import java.io.FileInputStream
+import com.android.build.api.variant.FilterConfiguration
 
 plugins {
     id("com.android.application")
@@ -47,11 +48,12 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
-        versionCode = flutter.versionCode
+        // Esquema unificado de versionCode (v1.6.0+): buildNumber * 1000 + abiOffset
+        //   armeabi-v7a -> +1 | arm64-v8a -> +2 | x86_64 -> +4 | universal -> +9
+        // Garantiza que cualquier variante de una versión nueva siempre tenga un versionCode
+        // estrictamente mayor que cualquier variante de versiones anteriores (p. ej. v1.5.0 x86_64=4012),
+        // permitiendo actualizar entre universal y split-per-abi sin error de downgrade.
+        versionCode = flutter.versionCode * 1000 + 9
         versionName = flutter.versionName
     }
 
@@ -65,6 +67,24 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+    }
+}
+
+val bereaAbiOffsets = mapOf(
+    "armeabi-v7a" to 1,
+    "arm64-v8a" to 2,
+    "x86_64" to 4,
+)
+
+androidComponents {
+    onVariants { variant ->
+        val baseCode = flutter.versionCode * 1000
+        variant.outputs.forEach { output ->
+            val abi = output.filters
+                .find { it.filterType == FilterConfiguration.FilterType.ABI }
+                ?.identifier
+            output.versionCode.set(baseCode + (bereaAbiOffsets[abi] ?: 9))
         }
     }
 }
